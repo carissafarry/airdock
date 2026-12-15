@@ -81,6 +81,18 @@ Kirim `build/AirDock.ipa` ke iPad (misalnya lewat AirDrop), lalu buka di SideSto
 
 Setup SideStore dan refresh otomatis lewat Shortcuts dijelaskan di [docs/requirements.md](docs/requirements.md) (bagian Keputusan) dan di layar "Refresh otomatis" di aplikasi.
 
+### Nilai pribadi (Team ID dan bundle ID)
+
+Team ID Apple dan bundle ID tidak disimpan di repo. Salin `Config/Local.xcconfig.example` menjadi
+`Config/Local.xcconfig` (sudah di `.gitignore`), lalu isi:
+
+```
+DEVELOPMENT_TEAM = <Team ID kamu>
+PRODUCT_BUNDLE_IDENTIFIER = com.namamu.airdock
+```
+
+Tanpa file ini, bundle ID memakai `com.example.airdock` dan Team harus dipilih manual di Xcode.
+
 ## Pemakaian
 
 1. Buka AirDock → ⚙︎ **Pengaturan** → isi username dan password (minimal 8 karakter). Port default 8080.
