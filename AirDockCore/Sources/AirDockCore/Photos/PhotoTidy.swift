@@ -91,6 +91,17 @@ public enum PhotoTidy {
         return result
     }
 
+    /// Hapus video Live Photo: setiap `.MOV` yang punya foto bernama sama (`.jpg`, `.jpeg`, `.heic`, …)
+    /// di folder yang sama. Fotonya tetap ada dan menjadi foto biasa.
+    public static func livePhotoVideos(names: [String]) -> [TidyAction] {
+        func base(_ n: String) -> String { (n as NSString).deletingPathExtension.lowercased() }
+        let photoBases = Set(names.filter { kind(ofExtension: "." + ($0 as NSString).pathExtension) == .image }.map(base))
+        return names
+            .filter { ($0 as NSString).pathExtension.lowercased() == "mov" && photoBases.contains(base($0)) }
+            .sorted()
+            .map { TidyAction(op: .delete, name: $0) }
+    }
+
     public struct Result: Codable, Sendable {
         public var deleted = 0
         public var renamed = 0

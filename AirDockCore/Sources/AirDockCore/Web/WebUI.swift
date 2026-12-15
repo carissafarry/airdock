@@ -65,12 +65,13 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
     <button class="secondary" id="mkdir">Folder baru</button>
     <button class="secondary" id="refresh">Muat ulang</button>
     <button class="secondary" id="tidy">Rapikan foto iPhone</button>
+    <button class="secondary" id="tidy-mov">Hapus video Live Photo</button>
   </div>
   <div class="card" id="tidy-panel" hidden>
     <div class="row" style="display:block">
       <strong id="tidy-title">Rapikan foto iPhone</strong>
       <div class="meta" style="text-align:left;margin-top:4px" id="tidy-desc"></div>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px">
+      <label id="tidy-live-row" style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px">
         <input type="checkbox" id="tidy-live"> Hapus juga video .MOV versi E (bagian video Live Photo)
       </label>
       <div id="tidy-list" style="margin-top:8px;font-size:14px;max-height:320px;overflow:auto"></div>
@@ -365,11 +366,16 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
 
   // Rapikan foto iPhone: tampilkan rencana dulu, jalankan hanya setelah disetujui.
   function tidyRequest(mode) {
-    var live = $("tidy-live").checked ? "&live=1" : "";
-    return fetch(path + "?tidy=" + mode + live, { method: "POST", headers: { "X-AirDock": "1" }, credentials: "same-origin" })
+    var extra = tidyTarget === "mov" ? "&target=mov" : ($("tidy-live").checked ? "&live=1" : "");
+    return fetch(path + "?tidy=" + mode + extra, { method: "POST", headers: { "X-AirDock": "1" }, credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error(r.status + " " + r.statusText); return r.json(); });
   }
+  // "photos" = Rapikan foto iPhone, "mov" = Hapus video Live Photo.
+  var tidyTarget = "photos";
   function tidyPreview() {
+    var isMov = tidyTarget === "mov";
+    $("tidy-title").textContent = isMov ? "Hapus video Live Photo" : "Rapikan foto iPhone";
+    $("tidy-live-row").style.display = isMov ? "none" : "flex";
     tidyRequest("preview").then(function (data) {
       var list = $("tidy-list"); list.textContent = "";
       var del = data.actions.filter(function (a) { return a.op === "delete"; });
@@ -377,17 +383,23 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
       var skipped = data.skippedLive ? " " + data.skippedLive + " video .MOV versi E dibiarkan (centang kotak di bawah untuk ikut menghapusnya)." : "";
       $("tidy-apply").hidden = false;
       if (!del.length) {
-        $("tidy-desc").textContent = "Tidak ada yang perlu dirapikan di folder ini." + skipped;
+        $("tidy-desc").textContent = isMov
+          ? "Tidak ada video .MOV yang punya foto bernama sama di folder ini."
+          : "Tidak ada yang perlu dirapikan di folder ini." + skipped;
         $("tidy-apply").disabled = true;
         return;
       }
       $("tidy-apply").disabled = false;
-      $("tidy-desc").textContent = "Versi asli (4:3, tanpa E) disimpan. Foto IMG_E… dan file .AAE dihapus: " +
-        del.length + " file. Tidak bisa dibatalkan." + skipped;
+      $("tidy-desc").textContent = isMov
+        ? "Video .MOV yang punya foto bernama sama dihapus; fotonya tetap ada sebagai foto biasa: " +
+          del.length + " file. Tidak bisa dibatalkan."
+        : "Versi asli (4:3, tanpa E) disimpan. Foto IMG_E… dan file .AAE dihapus: " +
+          del.length + " file. Tidak bisa dibatalkan." + skipped;
       del.forEach(function (a) { list.appendChild(el("div", "err", "Hapus: " + a.name)); });
     }).catch(function (e) { alert("Gagal: " + e.message); });
   }
-  $("tidy").onclick = tidyPreview;
+  $("tidy").onclick = function () { tidyTarget = "photos"; tidyPreview(); };
+  $("tidy-mov").onclick = function () { tidyTarget = "mov"; tidyPreview(); };
   $("tidy-live").onchange = tidyPreview;
   $("tidy-cancel").onclick = function () { $("tidy-panel").hidden = true; };
   $("tidy-apply").onclick = function () {

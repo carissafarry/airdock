@@ -193,6 +193,17 @@ final class ServerIntegrationTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: file("iphone/IMG_1905.JPG"), encoding: .utf8), "IMG_1905.JPG")
     }
 
+    func testDeleteLivePhotoVideos() async throws {
+        try await send("MKCOL", "/foto/")
+        for name in ["IMG_1.JPG", "IMG_1.MOV", "IMG_2.MOV", "IMG_3.HEIC"] { try await send("PUT", "/foto/\(name)", body: Data(name.utf8)) }
+        let (s1, preview, _) = try await send("POST", "/foto/?tidy=preview&target=mov", headers: ["X-AirDock": "1"])
+        XCTAssertEqual(s1, 200)
+        XCTAssertEqual(((try JSONSerialization.jsonObject(with: preview) as! [String: Any])["actions"] as! [Any]).count, 1)
+        let (s2, _, _) = try await send("POST", "/foto/?tidy=apply&target=mov", headers: ["X-AirDock": "1"])
+        XCTAssertEqual(s2, 200)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: file("foto").path).sorted(), ["IMG_1.JPG", "IMG_2.MOV", "IMG_3.HEIC"])
+    }
+
     func testMkcolPropfindMoveCopy() async throws {
         var (status, _, _) = try await send("MKCOL", "/Foto/")
         XCTAssertEqual(status, 201)

@@ -35,6 +35,14 @@ final class PhotoTidyTests: XCTestCase {
         ])
     }
 
+    func testLivePhotoVideosOnlyWithMatchingPhoto() {
+        let names = ["IMG_1905.JPG", "IMG_1905.MOV", "IMG_2000.heic", "IMG_2000.mov", "IMG_3000.MOV", "liburan.mov", "liburan.txt"]
+        XCTAssertEqual(PhotoTidy.livePhotoVideos(names: names), [
+            TidyAction(op: .delete, name: "IMG_1905.MOV"),
+            TidyAction(op: .delete, name: "IMG_2000.mov"),
+        ])
+    }
+
     func testEditedVersionKeptWhenOriginalMissing() {
         // Hanya versi E yang ter-import: jangan dihapus, nanti fotonya hilang.
         let plan = PhotoTidy.plan(names: ["IMG_0004.AAE", "IMG_E0004.JPG"], includeLive: false)

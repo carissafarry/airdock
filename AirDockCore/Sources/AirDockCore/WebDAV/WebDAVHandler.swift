@@ -554,8 +554,12 @@ public final class WebDAVHandler: HTTPHandler, @unchecked Sendable {
         let dir = path.url(in: root)
         guard exists(dir) == true else { return .text(404, "Folder tidak ditemukan\n") }
         let names = try fm.contentsOfDirectory(atPath: dir.path).filter { !isHidden($0) }
+        // `target=mov`: hanya hapus video Live Photo (.MOV yang punya foto bernama sama).
+        let onlyLiveVideos = req.queryValue("target") == "mov"
         let includeLive = req.queryValue("live") == "1"
-        let plan = PhotoTidy.plan(names: names, includeLive: includeLive)
+        let plan = onlyLiveVideos
+            ? TidyPlan(actions: PhotoTidy.livePhotoVideos(names: names), skippedLive: 0)
+            : PhotoTidy.plan(names: names, includeLive: includeLive)
         let actions = plan.actions
 
         var obj: [String: Any] = [
@@ -575,7 +579,7 @@ public final class WebDAVHandler: HTTPHandler, @unchecked Sendable {
             obj["renamed"] = result.renamed
             obj["errors"] = result.errors
             emit(ServerEvent(kind: .info, path: displayPath(path),
-                             detail: "Rapikan foto: \(result.deleted) dihapus" +
+                             detail: (onlyLiveVideos ? "Hapus video Live Photo: " : "Rapikan foto: ") + "\(result.deleted) dihapus" +
                                  (result.errors.isEmpty ? "" : ", \(result.errors.count) gagal"),
                              remote: req.remoteAddress, success: result.errors.isEmpty))
         default:

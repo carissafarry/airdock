@@ -18,6 +18,7 @@ Background, decisions and the full plan are in [docs/requirements.md](docs/requi
 - **macOS junk filter:** `._*` (AppleDouble) and `.DS_Store` files from Finder are not written to the SSD (can be turned off).
 - **Original dates for photos and videos:** Finder and Image Capture don't send file dates over WebDAV, so AirDock sets them from the EXIF / QuickTime metadata inside the file (can be turned off).
 - **Tidy iPhone photos** (button on each folder of the web page): keeps the original full-frame photo, removes the `IMG_E*` duplicates and all `.AAE` sidecars. The `IMG_E*` video of a Live Photo is only removed if you tick the box. Shows a preview before anything is deleted.
+- **Delete Live Photo videos** (button on each folder of the web page): removes every `.MOV` that has a photo with the same name (`.jpg`, `.jpeg`, `.heic`), so the photo stays as a regular still. Videos without a matching photo are left alone. Shows a preview first.
 - **Background mode** (optional, off by default): plays silent audio so the server keeps running when you switch apps or lock the screen.
 - **"Send to SSD" shortcut** for iPhone, using `PUT …?rename=1` so existing names are kept. Guide: [docs/send-to-ssd-shortcut.md](docs/send-to-ssd-shortcut.md).
 - **Expiry info:** shows when the app stops working (whichever comes first: provisioning profile or signing certificate) and warns you 2 days ahead.
