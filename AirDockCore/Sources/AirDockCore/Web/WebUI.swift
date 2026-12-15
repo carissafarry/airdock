@@ -98,11 +98,12 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
   var $ = function (id) { return document.getElementById(id); };
   var queue = [], active = 0, MAX_PARALLEL = 2, done = 0, failed = 0;
 
+  // Satuan desimal (1 GB = 1000³ byte), sama seperti Finder dan aplikasi AirDock.
   function fmtSize(n) {
-    if (n < 1024) return n + " B";
+    if (n < 1000) return n + " B";
     var u = ["KB", "MB", "GB", "TB"], i = -1;
-    do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1);
-    return n.toFixed(n < 10 ? 1 : 0) + " " + u[i];
+    do { n /= 1000; i++; } while (n >= 1000 && i < u.length - 1);
+    return n.toFixed(n < 10 ? 1 : 0).replace(".", ",") + " " + u[i];
   }
   function fmtDate(t) {
     var d = new Date(t * 1000);
