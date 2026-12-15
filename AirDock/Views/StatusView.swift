@@ -312,11 +312,15 @@ private struct ExpirySection: View {
                     .foregroundStyle(.orange)
             }
 
-            Button {
-                showGuide = true
-            } label: {
-                Label(model.autoRefreshConfigured ? "Refresh otomatis: aktif (lihat panduan)" : "Atur refresh otomatis…",
-                      systemImage: "arrow.triangle.2.circlepath")
+            // Panduan SideStore hanya relevan kalau masa berlaku pendek (Apple ID gratis 7 hari)
+            // atau sudah mendekati habis; dengan sertifikat yang masih lama, sembunyikan.
+            if days <= 14 || model.autoRefreshConfigured {
+                Button {
+                    showGuide = true
+                } label: {
+                    Label(model.autoRefreshConfigured ? "Refresh otomatis: aktif (lihat panduan)" : "Atur refresh otomatis…",
+                          systemImage: "arrow.triangle.2.circlepath")
+                }
             }
         } header: {
             Text("Masa berlaku")
