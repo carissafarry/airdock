@@ -61,6 +61,7 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
 <main>
   <div class="actions">
     <button id="pick">Pilih file…</button>
+    <button class="secondary" id="pick-folder" hidden>Pilih folder…</button>
     <button class="secondary" id="mkdir">Folder baru</button>
     <button class="secondary" id="refresh">Muat ulang</button>
     <button class="secondary" id="tidy">Rapikan foto iPhone</button>
@@ -81,7 +82,8 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
   </div>
   <div class="status" id="space"></div>
   <input type="file" id="files" multiple hidden>
-  <div id="drop">Atau seret file ke sini</div>
+  <input type="file" id="folder-input" webkitdirectory multiple hidden>
+  <div id="drop">Atau seret file / folder ke sini. Tanggal asli file ikut tersimpan.</div>
   <div id="uploads-wrap" hidden>
     <h2 id="uploads-title">Upload</h2>
     <div class="card up" id="uploads"></div>
@@ -154,20 +156,81 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
     });
   }
 
+  function isJunk(name) { return name === ".DS_Store" || name.indexOf("._") === 0; }
+
+  // Bagian path relatif ("Liburan/Hari 1/") jadi URL ter-encode per segmen.
+  function encodeRel(rel) {
+    return rel.split("/").filter(Boolean).map(encodeURIComponent).map(function (s) { return s + "/"; }).join("");
+  }
+
+  // Buat folder (dan induknya) sekali per path, berurutan. 201 = dibuat, 405 = sudah ada.
+  var dirPromises = {};
+  function ensureDir(base, rel) {
+    var segs = rel.split("/").filter(Boolean), chain = Promise.resolve(), acc = base;
+    segs.forEach(function (seg) {
+      acc += encodeURIComponent(seg) + "/";
+      var url = acc;
+      chain = chain.then(function () {
+        if (!dirPromises[url]) {
+          dirPromises[url] = fetch(url, { method: "MKCOL", credentials: "same-origin" }).then(function (r) {
+            if (r.status !== 201 && r.status !== 405) { delete dirPromises[url]; throw new Error("folder " + seg + ": " + r.status); }
+          });
+        }
+        return dirPromises[url];
+      });
+    });
+    return chain;
+  }
+
+  // Baca isi folder yang diseret (FileSystemEntry), rekursif.
+  function walk(entry, rel) {
+    if (entry.isFile) {
+      return new Promise(function (res) { entry.file(function (f) { res([{ file: f, rel: rel }]); }, function () { res([]); }); });
+    }
+    if (!entry.isDirectory) return Promise.resolve([]);
+    var reader = entry.createReader(), all = [];
+    return new Promise(function (res) {
+      (function more() {
+        reader.readEntries(function (batch) {
+          if (!batch.length) {
+            Promise.all(all.map(function (e) { return walk(e, rel + entry.name + "/"); }))
+              .then(function (lists) { res([].concat.apply([], lists)); });
+            return;
+          }
+          all = all.concat(Array.prototype.slice.call(batch));
+          more();
+        }, function () { res([]); });
+      })();
+    });
+  }
+
   function addFiles(files) {
-    if (!files || !files.length) return;
+    addItems(Array.prototype.map.call(files || [], function (f) {
+      var rp = f.webkitRelativePath || "";
+      var rel = rp && rp.lastIndexOf("/") > 0 ? rp.slice(0, rp.lastIndexOf("/") + 1) : "";
+      return { file: f, rel: rel };
+    }));
+  }
+
+  // Dipakai tes otomatis untuk memasukkan file berstruktur folder.
+  window.__airdockAddItems = function (items) { addItems(items); };
+
+  function addItems(items) {
+    items = items.filter(function (it) { return !isJunk(it.file.name); });
+    if (!items.length) return;
     $("uploads-wrap").hidden = false;
-    Array.prototype.forEach.call(files, function (f) {
+    items.forEach(function (it) {
+      var f = it.file;
       var row = el("div", "row");
       var box = el("div", "name");
-      var title = el("div", null, f.name);
+      var title = el("div", null, it.rel + f.name);
       var info = el("div", "meta", fmtSize(f.size) + " · menunggu");
       info.style.textAlign = "left";
       var bar = el("div", "bar"); var fill = el("div"); bar.appendChild(fill);
       box.appendChild(title); box.appendChild(info); box.appendChild(bar);
       row.appendChild(box);
       $("uploads").appendChild(row);
-      queue.push({ file: f, info: info, fill: fill, dir: path });
+      queue.push({ file: f, info: info, fill: fill, base: path, rel: it.rel, dir: path + encodeRel(it.rel) });
     });
     updateTitle();
     pump();
@@ -204,7 +267,9 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
   function upload(job, attempt) {
     if (!attempt) { attempt = 1; active++; }
     job.info.textContent = fmtSize(job.file.size) + " · menyiapkan";
-    freeName(job.dir, job.file.name, attempt).then(function (name) {
+    ensureDir(job.base, job.rel).then(function () {
+      return freeName(job.dir, job.file.name, attempt);
+    }).then(function (name) {
       send(job, name, attempt);
     }).catch(function (e) {
       job.info.textContent = "Gagal: " + e.message; job.info.className = "meta err"; failed++;
@@ -237,7 +302,7 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
         job.fill.style.width = "100%";
         job.info.textContent = fmtSize(job.file.size) + " · selesai" + (name !== job.file.name ? " sebagai " + name : "");
         job.info.className = "meta ok"; done++;
-        if (job.dir === path) load();
+        if (job.base === path) load();
       } else {
         job.info.textContent = "Gagal: " + xhr.status + " " + (xhr.responseText || xhr.statusText).trim();
         job.info.className = "meta err"; failed++;
@@ -274,7 +339,25 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
   ["dragleave", "drop"].forEach(function (t) {
     document.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove("over"); });
   });
-  document.addEventListener("drop", function (e) { addFiles(e.dataTransfer.files); });
+  document.addEventListener("drop", function (e) {
+    var items = e.dataTransfer.items;
+    if (items && items.length && items[0].webkitGetAsEntry) {
+      var entries = [];
+      for (var i = 0; i < items.length; i++) {
+        var en = items[i].webkitGetAsEntry && items[i].webkitGetAsEntry();
+        if (en) entries.push(en);
+      }
+      Promise.all(entries.map(function (en) { return walk(en, ""); }))
+        .then(function (lists) { addItems([].concat.apply([], lists)); });
+    } else {
+      addFiles(e.dataTransfer.files);
+    }
+  });
+  if ("webkitdirectory" in document.createElement("input") && !/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+    $("pick-folder").hidden = false;
+  }
+  $("pick-folder").onclick = function () { $("folder-input").click(); };
+  $("folder-input").onchange = function (e) { addFiles(e.target.files); e.target.value = ""; };
   window.addEventListener("beforeunload", function (e) {
     if (active || queue.length) { e.preventDefault(); e.returnValue = ""; }
   });
@@ -291,12 +374,16 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
       var del = data.actions.filter(function (a) { return a.op === "delete"; });
       $("tidy-panel").hidden = false;
       var skipped = data.skippedLive ? " " + data.skippedLive + " Live Photo dilewati (centang kotak di bawah untuk ikut merapikan)." : "";
+      $("tidy-apply").hidden = false;
       if (!del.length) {
-        $("tidy-desc").textContent = "Tidak ada yang perlu dirapikan." + skipped;
-        $("tidy-apply").hidden = true;
+        $("tidy-desc").textContent = data.skippedLive && !$("tidy-live").checked
+          ? "Semua foto yang bisa dirapikan di folder ini adalah Live Photo (" + data.skippedLive +
+            "). Centang \"Rapikan juga Live Photo\" di bawah kalau ingin merapikannya."
+          : "Tidak ada yang perlu dirapikan di folder ini.";
+        $("tidy-apply").disabled = true;
         return;
       }
-      $("tidy-apply").hidden = false;
+      $("tidy-apply").disabled = false;
       $("tidy-desc").textContent = "Versi asli (4:3, tanpa E) disimpan. Versi IMG_E… dan file .AAE dihapus: " +
         del.length + " file. Tidak bisa dibatalkan." + skipped;
       del.forEach(function (a) { list.appendChild(el("div", "err", "Hapus: " + a.name)); });
@@ -311,10 +398,9 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
       $("tidy-desc").textContent = "Selesai: " + r.deleted + " file dihapus" +
         (r.errors.length ? ". Gagal: " + r.errors.join("; ") : ".");
       $("tidy-list").textContent = "";
-      $("tidy-apply").hidden = true;
+      $("tidy-apply").disabled = true;
       load();
-    }).catch(function (e) { alert("Gagal: " + e.message); })
-      .then(function () { $("tidy-apply").disabled = false; });
+    }).catch(function (e) { alert("Gagal: " + e.message); $("tidy-apply").disabled = false; });
   };
 
   renderCrumbs();
