@@ -69,6 +69,9 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
     <div class="row" style="display:block">
       <strong id="tidy-title">Rapikan foto iPhone</strong>
       <div class="meta" style="text-align:left;margin-top:4px" id="tidy-desc"></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px">
+        <input type="checkbox" id="tidy-live"> Rapikan juga Live Photo (foto + video .MOV)
+      </label>
       <div id="tidy-list" style="margin-top:8px;font-size:14px;max-height:320px;overflow:auto"></div>
       <div class="actions" style="margin:12px 0 0">
         <button id="tidy-apply">Jalankan</button>
@@ -278,32 +281,34 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
 
   // Rapikan foto iPhone: tampilkan rencana dulu, jalankan hanya setelah disetujui.
   function tidyRequest(mode) {
-    return fetch(path + "?tidy=" + mode, { method: "POST", headers: { "X-AirDock": "1" }, credentials: "same-origin" })
+    var live = $("tidy-live").checked ? "&live=1" : "";
+    return fetch(path + "?tidy=" + mode + live, { method: "POST", headers: { "X-AirDock": "1" }, credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error(r.status + " " + r.statusText); return r.json(); });
   }
-  $("tidy").onclick = function () {
+  function tidyPreview() {
     tidyRequest("preview").then(function (data) {
       var list = $("tidy-list"); list.textContent = "";
       var del = data.actions.filter(function (a) { return a.op === "delete"; });
-      var ren = data.actions.filter(function (a) { return a.op === "rename"; });
       $("tidy-panel").hidden = false;
-      if (!data.actions.length) {
-        $("tidy-desc").textContent = "Folder ini sudah rapi: tidak ada file .AAE atau versi dobel (IMG_E…).";
+      var skipped = data.skippedLive ? " " + data.skippedLive + " Live Photo dilewati (centang kotak di bawah untuk ikut merapikan)." : "";
+      if (!del.length) {
+        $("tidy-desc").textContent = "Tidak ada yang perlu dirapikan." + skipped;
         $("tidy-apply").hidden = true;
         return;
       }
       $("tidy-apply").hidden = false;
-      $("tidy-desc").textContent = "Hasil edit (IMG_E…) disimpan dan dinamai seperti aslinya; versi sebelum diedit dan file .AAE dihapus. " +
-        del.length + " file dihapus, " + ren.length + " diganti nama. Tidak bisa dibatalkan.";
+      $("tidy-desc").textContent = "Versi asli (4:3, tanpa E) disimpan. Versi IMG_E… dan file .AAE dihapus: " +
+        del.length + " file. Tidak bisa dibatalkan." + skipped;
       del.forEach(function (a) { list.appendChild(el("div", "err", "Hapus: " + a.name)); });
-      ren.forEach(function (a) { list.appendChild(el("div", null, "Ganti nama: " + a.name + " → " + a.to)); });
     }).catch(function (e) { alert("Gagal: " + e.message); });
-  };
+  }
+  $("tidy").onclick = tidyPreview;
+  $("tidy-live").onchange = tidyPreview;
   $("tidy-cancel").onclick = function () { $("tidy-panel").hidden = true; };
   $("tidy-apply").onclick = function () {
     $("tidy-apply").disabled = true;
     tidyRequest("apply").then(function (r) {
-      $("tidy-desc").textContent = "Selesai: " + r.deleted + " dihapus, " + r.renamed + " diganti nama" +
+      $("tidy-desc").textContent = "Selesai: " + r.deleted + " file dihapus" +
         (r.errors.length ? ". Gagal: " + r.errors.join("; ") : ".");
       $("tidy-list").textContent = "";
       $("tidy-apply").hidden = true;

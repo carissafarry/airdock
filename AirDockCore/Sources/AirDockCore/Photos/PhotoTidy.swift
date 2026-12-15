@@ -18,26 +18,28 @@ public struct TidyAction: Codable, Equatable, Sendable {
     }
 }
 
-/// Merapikan hasil import foto iPhone (Image Capture) supaya satu foto = satu nama:
+/// Merapikan hasil import foto iPhone (Image Capture) supaya satu foto = satu set file.
 ///
-/// - Foto/video yang pernah diedit punya versi asli `IMG_1905.*` dan hasil edit `IMG_E1905.*`.
-///   Hasil edit disimpan dan dinamai ulang jadi `IMG_1905.*`; versi asli dengan jenis yang sama
-///   (gambar / video) dihapus.
-/// - Semua catatan edit `.AAE` (`IMG_1905.AAE`, `IMG_O1905.AAE`) dihapus.
-///
-/// Live Photo tetap utuh setelah ganti nama: pasangan foto + video dikenali dari ID di dalam file.
+/// Foto yang dipotret dengan format 16:9 (atau diedit) diimpor dua kali: versi asli 4:3 penuh
+/// `IMG_1905.*` dan versi terpotong/hasil edit `IMG_E1905.*`, plus catatan edit `.AAE`.
+/// Perapian menyimpan **versi asli** dan menghapus versi `E` (hanya kalau versi asli dengan jenis
+/// yang sama ada) serta semua `.AAE`. Live Photo (ada video) hanya ikut dirapikan kalau diminta.
+public struct TidyPlan: Sendable {
+    public var actions: [TidyAction] = []
+    /// Jumlah Live Photo yang dilewati karena `includeLive` mati.
+    public var skippedLive = 0
+}
+
 public enum PhotoTidy {
     private static let pattern = try! NSRegularExpression(pattern: "^(IMG_)([EO]?)(\\d+)(\\.[A-Za-z0-9]+)$",
                                                           options: [.caseInsensitive])
 
     private struct Entry {
         let name: String
-        let prefix: String   // "IMG_" sesuai huruf aslinya
         let marker: String   // "", "E", atau "O"
         let number: String
         let ext: String      // termasuk titik
-        var lowerExt: String { ext.lowercased() }
-        var isAAE: Bool { lowerExt == ".aae" }
+        var isAAE: Bool { ext.lowercased() == ".aae" }
     }
 
     enum Kind: Hashable {
@@ -56,43 +58,38 @@ public enum PhotoTidy {
         let range = NSRange(name.startIndex..., in: name)
         guard let m = pattern.firstMatch(in: name, range: range), m.numberOfRanges == 5 else { return nil }
         func g(_ i: Int) -> String { Range(m.range(at: i), in: name).map { String(name[$0]) } ?? "" }
-        return Entry(name: name, prefix: g(1), marker: g(2).uppercased(), number: g(3), ext: g(4))
+        return Entry(name: name, marker: g(2).uppercased(), number: g(3), ext: g(4))
     }
 
-    /// Rencana perapian untuk daftar nama file dalam satu folder. Hapus dulu, lalu ganti nama.
-    public static func plan(names: [String]) -> [TidyAction] {
+    /// Rencana perapian untuk daftar nama file dalam satu folder.
+    /// - Parameter includeLive: ikut merapikan Live Photo (kelompok yang punya file video).
+    public static func plan(names: [String], includeLive: Bool) -> TidyPlan {
         var groups: [String: [Entry]] = [:]
         for name in names {
             guard let e = parse(name) else { continue }
             groups[e.number, default: []].append(e)
         }
-        let existing = Set(names.map { $0.lowercased() })
-        var deletes: [TidyAction] = []
-        var renames: [TidyAction] = []
-
+        var result = TidyPlan()
         for number in groups.keys.sorted(by: { (Int($0) ?? 0, $0) < (Int($1) ?? 0, $1) }) {
             let files = groups[number]!.sorted { $0.name < $1.name }
-            let edited = files.filter { $0.marker == "E" && !$0.isAAE }
-            let originals = files.filter { $0.marker.isEmpty && !$0.isAAE }
-            let editedKinds = Set(edited.map { kind(ofExtension: $0.ext) })
-
-            var deletedHere = Set<String>()
-            for f in files where f.isAAE {
-                deletes.append(TidyAction(op: .delete, name: f.name))
-                deletedHere.insert(f.name.lowercased())
+            let media = files.filter { !$0.isAAE }
+            let isLive = media.contains { kind(ofExtension: $0.ext) == .video }
+                && media.contains { kind(ofExtension: $0.ext) == .image }
+            if isLive && !includeLive {
+                result.skippedLive += 1
+                continue
             }
-            for o in originals where editedKinds.contains(kind(ofExtension: o.ext)) {
-                deletes.append(TidyAction(op: .delete, name: o.name))
-                deletedHere.insert(o.name.lowercased())
-            }
-            for e in edited {
-                let target = e.prefix + e.number + e.ext
-                // Jangan menimpa file lain yang tidak ikut dihapus.
-                if existing.contains(target.lowercased()) && !deletedHere.contains(target.lowercased()) { continue }
-                renames.append(TidyAction(op: .rename, name: e.name, to: target))
+            let originalKinds = Set(media.filter { $0.marker.isEmpty }.map { kind(ofExtension: $0.ext) })
+            for f in files {
+                if f.isAAE {
+                    result.actions.append(TidyAction(op: .delete, name: f.name))
+                } else if f.marker == "E", originalKinds.contains(kind(ofExtension: f.ext)) {
+                    // Versi asli dengan jenis yang sama ada: versi E boleh dibuang.
+                    result.actions.append(TidyAction(op: .delete, name: f.name))
+                }
             }
         }
-        return deletes + renames
+        return result
     }
 
     public struct Result: Codable, Sendable {

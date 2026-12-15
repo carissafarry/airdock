@@ -4,43 +4,40 @@ import UniformTypeIdentifiers
 @testable import AirDockCore
 
 final class PhotoTidyTests: XCTestCase {
-    func testEditedLivePhotoKeepsEditedVersionUnderOriginalName() {
-        let names = ["IMG_1905.JPG", "IMG_1905.MOV", "IMG_1905.AAE", "IMG_O1905.AAE", "IMG_E1905.JPG", "IMG_E1905.MOV"]
-        let plan = PhotoTidy.plan(names: names)
-        XCTAssertEqual(plan, [
+    let livePhoto = ["IMG_1905.JPG", "IMG_1905.MOV", "IMG_1905.AAE", "IMG_O1905.AAE", "IMG_E1905.JPG", "IMG_E1905.MOV"]
+
+    func testLivePhotoSkippedByDefault() {
+        let plan = PhotoTidy.plan(names: livePhoto, includeLive: false)
+        XCTAssertEqual(plan.actions, [])
+        XCTAssertEqual(plan.skippedLive, 1)
+    }
+
+    func testLivePhotoKeepsOriginalPairWhenIncluded() {
+        let plan = PhotoTidy.plan(names: livePhoto, includeLive: true)
+        XCTAssertEqual(plan.actions, [
             TidyAction(op: .delete, name: "IMG_1905.AAE"),
+            TidyAction(op: .delete, name: "IMG_E1905.JPG"),
+            TidyAction(op: .delete, name: "IMG_E1905.MOV"),
             TidyAction(op: .delete, name: "IMG_O1905.AAE"),
-            TidyAction(op: .delete, name: "IMG_1905.JPG"),
-            TidyAction(op: .delete, name: "IMG_1905.MOV"),
-            TidyAction(op: .rename, name: "IMG_E1905.JPG", to: "IMG_1905.JPG"),
-            TidyAction(op: .rename, name: "IMG_E1905.MOV", to: "IMG_1905.MOV"),
         ])
     }
 
-    func testUneditedPhotosOnlyLoseAAE() {
-        let plan = PhotoTidy.plan(names: ["IMG_0001.HEIC", "IMG_0001.MOV", "IMG_0002.JPG", "IMG_0002.AAE", "catatan.txt"])
-        XCTAssertEqual(plan, [TidyAction(op: .delete, name: "IMG_0002.AAE")])
-    }
-
-    func testEditedPhotoWithoutEditedVideoKeepsOriginalVideo() {
-        // Hanya fotonya yang punya versi edit: video asli jangan dihapus.
-        let plan = PhotoTidy.plan(names: ["IMG_0003.HEIC", "IMG_0003.MOV", "IMG_E0003.JPG"])
-        XCTAssertEqual(plan, [
-            TidyAction(op: .delete, name: "IMG_0003.HEIC"),
-            TidyAction(op: .rename, name: "IMG_E0003.JPG", to: "IMG_0003.JPG"),
+    func testStillPhotoKeepsOriginal() {
+        let plan = PhotoTidy.plan(names: ["IMG_0002.JPG", "IMG_E0002.JPG", "IMG_0002.AAE", "IMG_0003.HEIC", "catatan.txt"],
+                                  includeLive: false)
+        XCTAssertEqual(plan.actions, [
+            TidyAction(op: .delete, name: "IMG_0002.AAE"),
+            TidyAction(op: .delete, name: "IMG_E0002.JPG"),
         ])
     }
 
-    func testNeverOverwritesUnrelatedFile() {
-        // IMG_0004.JPG adalah gambar asli dan ikut dihapus; tapi kalau target bukan bagian rencana, lewati.
-        let plan = PhotoTidy.plan(names: ["IMG_E0005.PNG", "img_0005.png"])
-        XCTAssertEqual(plan, [
-            TidyAction(op: .delete, name: "img_0005.png"),
-            TidyAction(op: .rename, name: "IMG_E0005.PNG", to: "IMG_0005.PNG"),
-        ])
-        XCTAssertEqual(PhotoTidy.plan(names: ["Foto.jpg", "IMG_E12.txt", "IMG_12.txt"]),
-                       [TidyAction(op: .delete, name: "IMG_12.txt"),
-                        TidyAction(op: .rename, name: "IMG_E12.txt", to: "IMG_12.txt")])
+    func testEditedVersionKeptWhenOriginalMissing() {
+        // Hanya versi E yang ter-import: jangan dihapus, nanti fotonya hilang.
+        let plan = PhotoTidy.plan(names: ["IMG_0004.AAE", "IMG_E0004.JPG"], includeLive: false)
+        XCTAssertEqual(plan.actions, [TidyAction(op: .delete, name: "IMG_0004.AAE")])
+        // Asli HEIC + E JPG: jenisnya sama-sama gambar, jadi E boleh dibuang.
+        XCTAssertEqual(PhotoTidy.plan(names: ["IMG_0005.HEIC", "IMG_E0005.JPG"], includeLive: false).actions,
+                       [TidyAction(op: .delete, name: "IMG_E0005.JPG")])
     }
 }
 

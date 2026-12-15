@@ -545,6 +545,7 @@ public final class WebDAVHandler: HTTPHandler, @unchecked Sendable {
     // MARK: - POST (aksi halaman web)
 
     /// `POST /folder/?tidy=preview` → rencana perapian foto iPhone (JSON), `?tidy=apply` → jalankan.
+    /// `&live=1` ikut merapikan Live Photo.
     private func post(_ req: HTTPRequest, body: HTTPBodyReader, path: DAVPath, root: URL) async throws -> HTTPResponse {
         _ = try await body.drain(limit: 1 << 20)
         // Form dari situs lain tidak bisa memasang header khusus, jadi aksi ini tidak bisa dipicu lintas situs.
@@ -553,9 +554,12 @@ public final class WebDAVHandler: HTTPHandler, @unchecked Sendable {
         let dir = path.url(in: root)
         guard exists(dir) == true else { return .text(404, "Folder tidak ditemukan\n") }
         let names = try fm.contentsOfDirectory(atPath: dir.path).filter { !isHidden($0) }
-        let actions = PhotoTidy.plan(names: names)
+        let includeLive = req.queryValue("live") == "1"
+        let plan = PhotoTidy.plan(names: names, includeLive: includeLive)
+        let actions = plan.actions
 
         var obj: [String: Any] = [
+            "skippedLive": plan.skippedLive,
             "actions": actions.map { a -> [String: Any] in
                 var d: [String: Any] = ["op": a.op.rawValue, "name": a.name]
                 if let to = a.to { d["to"] = to }
@@ -571,7 +575,7 @@ public final class WebDAVHandler: HTTPHandler, @unchecked Sendable {
             obj["renamed"] = result.renamed
             obj["errors"] = result.errors
             emit(ServerEvent(kind: .info, path: displayPath(path),
-                             detail: "Rapikan foto: \(result.deleted) dihapus, \(result.renamed) diganti nama" +
+                             detail: "Rapikan foto: \(result.deleted) dihapus" +
                                  (result.errors.isEmpty ? "" : ", \(result.errors.count) gagal"),
                              remote: req.remoteAddress, success: result.errors.isEmpty))
         default:

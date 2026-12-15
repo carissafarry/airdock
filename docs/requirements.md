@@ -66,7 +66,7 @@ Pengguna sering tidak membawa Mac. Alur ini harus jalan tanpa Mac sama sekali:
 - **F9. Peringatan kedaluwarsa:** tampilkan sisa hari sebelum aplikasi kedaluwarsa (Apple ID gratis = 7 hari) dan peringatan jelas kalau tersisa 2 hari atau kurang.
 
 ### Tambahan (2026-12-15)
-- **Rapikan foto iPhone:** tombol di halaman web per folder. Untuk foto/video yang pernah diedit (`IMG_E1905.*`), hasil edit disimpan dengan nama aslinya (`IMG_1905.*`), versi sebelum diedit (jenis yang sama: gambar/video) dan semua `.AAE` dihapus. Pratinjau dulu, jalan setelah disetujui. Live Photo tetap utuh (pasangan dikenali dari ID di dalam file, sudah dicek pada `IMG_1945`). Aksi `POST ?tidy=` butuh header `X-AirDock: 1` supaya tidak bisa dipicu situs lain.
+- **Rapikan foto iPhone:** tombol di halaman web per folder. Foto yang dipotret dalam format 16:9 (atau diedit) diimpor Image Capture dua kali: asli 4:3 penuh `IMG_1905.*` dan versi terpotong `IMG_E1905.*`, plus `.AAE`. Perapian **menyimpan versi asli 4:3** dan menghapus versi `E` (hanya kalau versi asli dengan jenis yang sama ada) serta semua `.AAE`. Live Photo (ada `.MOV`) hanya ikut dirapikan kalau kotak "Rapikan juga Live Photo" dicentang. Pratinjau dulu, jalan setelah disetujui. Aksi `POST ?tidy=` butuh header `X-AirDock: 1` supaya tidak bisa dipicu situs lain.
 - **Tanggal file:** Finder / Image Capture tidak mengirim tanggal file lewat WebDAV. AirDock mengisi tanggal dibuat + diubah dari metadata foto/video (EXIF `DateTimeOriginal` + offset, QuickTime `creationdate`); upload dari halaman web mengirim `X-OC-Mtime`. Opsi di Pengaturan, default aktif.
 
 ### Fase berikutnya (bukan versi pertama)
