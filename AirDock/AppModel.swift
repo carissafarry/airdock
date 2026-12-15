@@ -42,6 +42,13 @@ final class AppModel {
     var filterJunk: Bool = UserDefaults.standard.object(forKey: "filterJunk") as? Bool ?? true {
         didSet { UserDefaults.standard.set(filterJunk, forKey: "filterJunk") }
     }
+    /// Tetap jalan saat pindah aplikasi / layar terkunci, lewat audio senyap. Default mati.
+    var backgroundMode: Bool = UserDefaults.standard.bool(forKey: "backgroundMode") {
+        didSet {
+            UserDefaults.standard.set(backgroundMode, forKey: "backgroundMode")
+            syncBackgroundKeeper()
+        }
+    }
     private(set) var credentials: Credentials? = CredentialStore.load()
 
     // MARK: Status
@@ -76,6 +83,9 @@ final class AppModel {
     private var timer: Timer?
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     private var lookupInFlight = Set<String>()
+    private let keeper = BackgroundKeeper()
+    /// Audio senyap sedang aktif, jadi server tetap jalan di background.
+    var isKeepingAliveInBackground: Bool { keeper.isActive }
 
     init() {
         #if targetEnvironment(simulator)
@@ -271,6 +281,7 @@ final class AppModel {
                 guard self.server === server else { return }
                 serverState = .running(port: p)
                 UIApplication.shared.isIdleTimerDisabled = true
+                syncBackgroundKeeper()
             } catch {
                 guard self.server === server else { return }
                 serverState = .failed(error.localizedDescription)
@@ -286,6 +297,7 @@ final class AppModel {
         server = nil
         serverState = .stopped
         UIApplication.shared.isIdleTimerDisabled = false
+        keeper.stop()
     }
 
     private func serverDied(_ message: String) {
@@ -293,6 +305,7 @@ final class AppModel {
         server = nil
         serverState = .failed("Server berhenti: \(message)")
         UIApplication.shared.isIdleTimerDisabled = false
+        keeper.stop()
     }
 
     private func append(_ event: ServerEvent) {
@@ -316,6 +329,12 @@ final class AppModel {
             }
         case .background:
             guard server != nil else { return }
+            if keeper.isActive {
+                // Mode background: audio senyap menjaga aplikasi tetap hidup, server jalan terus.
+                append(ServerEvent(kind: .info, path: "", detail: "AirDock di background, server tetap jalan",
+                                   remote: "iPad", success: true))
+                return
+            }
             // iPadOS memberi waktu singkat di background; pakai untuk menyelesaikan transfer yang
             // sedang berjalan, lalu hentikan server dengan rapi.
             backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "AirDock server") { [weak self] in
@@ -333,9 +352,22 @@ final class AppModel {
         server = nil
         serverState = .stopped
         UIApplication.shared.isIdleTimerDisabled = false
+        keeper.stop()
         append(ServerEvent(kind: .error, path: "", detail: "Server berhenti karena AirDock pindah ke background",
                            remote: "iPad", success: false))
         endBackgroundTask()
+    }
+
+    /// Nyalakan audio senyap hanya kalau mode background aktif dan server berjalan.
+    private func syncBackgroundKeeper() {
+        keeper.onFailure = { [weak self] msg in
+            self?.append(ServerEvent(kind: .error, path: "", detail: msg, remote: "iPad", success: false))
+        }
+        if backgroundMode && serverState.isRunning {
+            keeper.start()
+        } else {
+            keeper.stop()
+        }
     }
 
     private func endBackgroundTask() {

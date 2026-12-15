@@ -196,6 +196,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/AirDock-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = AirDock;
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "AirDock membagikan SSD ke Mac dan iPhone di jaringan lokal.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -227,6 +228,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/AirDock-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = AirDock;
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "AirDock membagikan SSD ke Mac dan iPhone di jaringan lokal.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

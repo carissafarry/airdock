@@ -12,6 +12,7 @@ public struct ServerEvent: Sendable, Identifiable, Equatable {
         case authFailed = "Login gagal"
         case rejected = "Ditolak"
         case error = "Error"
+        case info = "Info"
     }
 
     public let id = UUID()

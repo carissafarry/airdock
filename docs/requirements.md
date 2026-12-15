@@ -45,6 +45,8 @@ Pengguna sering tidak membawa Mac. Alur ini harus jalan tanpa Mac sama sekali:
 - **Tailscale dipakai** untuk akses dari jaringan lain (misalnya iPad + SSD di rumah, pengirim di luar). AirDock tidak memuat kode Tailscale; Tailscale dipasang sebagai aplikasi di iPad, iPhone dan Mac. AirDock cukup menampilkan alamat Tailscale iPad (IP `100.x.y.z` dan nama MagicDNS) di layar status selain alamat lokal (lihat F5).
   - Jaringan lokal / hotspot iPhone tetap jalur utama karena lebih cepat. Tailscale untuk saat beda jaringan.
   - Server tetap wajib login (F8) walaupun lewat Tailscale.
+  - iOS hanya mengizinkan **satu VPN aktif**: Tailscale dan LocalDevVPN (SideStore) tidak bisa menyala bersamaan.
+  - Tailscale tidak mempercepat koneksi di jaringan yang sama; paket tetap lewat Wi-Fi yang sama (ditambah enkripsi). Lambatnya Finder di Wi-Fi rumah (2026-12-15) disebabkan latensi Wi-Fi: Mac → router rata-rata 108 ms, buka koneksi Mac → iPad 0,5–1,5 detik.
 
 ## Fungsi (versi pertama)
 
@@ -77,7 +79,9 @@ Pengguna sering tidak membawa Mac. Alur ini harus jalan tanpa Mac sama sekali:
 
 ## Batasan iPadOS yang sudah diketahui
 
-- Aplikasi **harus di foreground**. Di background, iPadOS menghentikan server dalam hitungan detik. Drive di Finder akan terputus.
+- Secara bawaan aplikasi **harus di foreground**. Di background, iPadOS menghentikan server dalam hitungan detik. Drive di Finder akan terputus.
+  - Split View / Stage Manager dengan aplikasi lain tetap dihitung foreground, jadi server jalan terus.
+  - **Mode background (opsi di Pengaturan, default mati, dibuat 2026-12-15):** AirDock memutar audio senyap (`UIBackgroundModes: audio`, `.mixWithOthers`) supaya tidak dibekukan saat pindah aplikasi atau layar terkunci. Bukan izin resmi untuk server; iPadOS tetap bisa menutup AirDock kalau memori penuh, dan telepon/FaceTime menjeda audio (AirDock melanjutkannya setelah selesai). Baterai lebih boros. Belum dites di iPad.
 - iPad sebaiknya dicolok ke charger saat server berjalan. Kalau SSD butuh daya lebih, pakai hub USB-C dengan port PD.
 - Akses ke folder di drive eksternal bisa hilang setelah SSD dicabut-colok. Ini harus dites dan ditangani (F2).
 - Finder lewat WebDAV lebih lambat dari SMB, terutama untuk banyak file kecil.

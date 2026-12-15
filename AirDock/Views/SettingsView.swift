@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var confirm = ""
     @State private var portText = ""
     @State private var filterJunk = true
+    @State private var backgroundMode = false
     @State private var error: String?
 
     var body: some View {
@@ -37,6 +38,12 @@ struct SettingsView: View {
                     Text("Port")
                 } footer: {
                     Text("Default 8080. Alamat jadi http://<ip-ipad>:<port>/")
+                }
+
+                Section {
+                    Toggle("Mode background", isOn: $backgroundMode)
+                } footer: {
+                    Text("Server tetap jalan saat pindah aplikasi atau layar terkunci, dengan memutar audio senyap (tidak mengganggu musik/video lain). Baterai lebih boros. iPadOS tetap bisa menutup AirDock kalau memori penuh; menutup paksa AirDock dari app switcher juga menghentikan server.")
                 }
 
                 Section {
@@ -74,6 +81,7 @@ struct SettingsView: View {
                 username = model.credentials?.username ?? ""
                 portText = String(model.port)
                 filterJunk = model.filterJunk
+                backgroundMode = model.backgroundMode
             }
         }
     }
@@ -104,6 +112,7 @@ struct SettingsView: View {
         let settingsChanged = port != model.port || filterJunk != model.filterJunk
         model.port = port
         model.filterJunk = filterJunk
+        model.backgroundMode = backgroundMode
         if !password.isEmpty {
             guard model.saveCredentials(username: user, password: password) else {
                 error = "Gagal menyimpan ke Keychain."

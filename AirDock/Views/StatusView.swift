@@ -95,12 +95,21 @@ struct StatusView: View {
                     .foregroundStyle(.red)
             }
             if model.serverState.isRunning {
-                Label {
-                    Text("Biarkan AirDock tetap terbuka di layar. Server berhenti kalau aplikasi ditutup atau pindah ke aplikasi lain. Sambungkan iPad ke charger.")
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+                if model.isKeepingAliveInBackground {
+                    Label {
+                        Text("Mode background aktif: boleh pindah aplikasi atau mengunci layar, server tetap jalan. Jangan tutup paksa AirDock dari app switcher. Baterai lebih boros, sambungkan ke charger kalau bisa.")
+                    } icon: {
+                        Image(systemName: "moon.circle.fill").foregroundStyle(.indigo)
+                    }
+                    .font(.subheadline)
+                } else {
+                    Label {
+                        Text("Biarkan AirDock tetap terbuka di layar (Split View / Stage Manager dengan aplikasi lain boleh). Server berhenti kalau pindah ke aplikasi lain secara layar penuh. Nyalakan \"Mode background\" di Pengaturan supaya tetap jalan.")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+                    }
+                    .font(.subheadline)
                 }
-                .font(.subheadline)
             }
         } header: {
             Text("Server")
@@ -361,6 +370,7 @@ private struct LogSection: View {
         case .authFailed: return "lock.trianglebadge.exclamationmark"
         case .rejected: return "hand.raised"
         case .error: return "exclamationmark.triangle"
+        case .info: return "info.circle"
         }
     }
 
