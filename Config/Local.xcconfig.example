@@ -1,6 +1,6 @@
-// Salin file ini menjadi Config/Local.xcconfig (tidak di-commit) lalu isi.
-// Team ID: Xcode → Settings → Accounts → pilih Apple ID → Team (10 karakter),
-// atau lihat di developer.apple.com/account → Membership.
+// Copy this file to Config/Local.xcconfig (not committed) and fill it in.
+// Team ID: Xcode → Settings → Accounts → your Apple ID → Team (10 characters),
+// or developer.apple.com/account → Membership.
 
 DEVELOPMENT_TEAM = ABCDE12345
-PRODUCT_BUNDLE_IDENTIFIER = com.namamu.airdock
+PRODUCT_BUNDLE_IDENTIFIER = com.yourname.airdock

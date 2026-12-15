@@ -1,7 +1,7 @@
-// Pengaturan build bersama untuk target AirDock.
-// Nilai pribadi (Team ID Apple, bundle ID) TIDAK disimpan di repo: salin
-// Config/Local.xcconfig.example menjadi Config/Local.xcconfig lalu isi nilainya.
-// Local.xcconfig ada di .gitignore.
+// Shared build settings for the AirDock target.
+// Your Team ID and bundle ID are NOT stored in the repo: copy
+// Config/Local.xcconfig.example to Config/Local.xcconfig and fill it in.
+// Local.xcconfig is in .gitignore.
 
 DEVELOPMENT_TEAM =
 PRODUCT_BUNDLE_IDENTIFIER = com.example.airdock

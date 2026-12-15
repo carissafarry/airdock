@@ -13,8 +13,8 @@ Aplikasi iPad yang menjadikan SSD eksternal yang dicolok di iPad sebagai file se
 
 ## Aturan
 
-- Bahasa percakapan dan dokumen: Bahasa Indonesia.
-- **Jangan pernah memformat, menulis ke, atau mengubah partisi NTFS berisi data di SSD** tanpa izin eksplisit pengguna untuk tindakan itu.
+- Percakapan: Bahasa Indonesia yang santai dan wajar (hindari istilah kaku hasil terjemahan). README, semua dokumen di `docs/` (termasuk `requirements.md`), komentar konfigurasi, dan deskripsi repo: Bahasa Inggris. Jangan tulis detail pribadi yang tidak relevan di dokumen publik.
+- **Jangan pernah memformat, menulis ke, atau mengubah partisi NTFS berisi data di SSD** tanpa izin eksplisit pengguna untuk tindakan itu. AirDock hanya menulis ke partisi APFS.
 - Server tidak boleh berjalan tanpa autentikasi.
 - Jangan menambahkan Claude sebagai co-author di commit atau PR.
 

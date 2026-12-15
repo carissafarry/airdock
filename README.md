@@ -1,73 +1,88 @@
 # AirDock
 
-Aplikasi iPad yang menjadikan SSD eksternal yang dicolok di iPad sebagai **file server WebDAV** di jaringan lokal.
+AirDock turns an iPad into a **WebDAV file server** for an external SSD plugged into it.
 
-- **Mac:** mount SSD di Finder (Go → Connect to Server) lalu pakai seperti drive biasa: salin, seret, buat folder, rename, hapus.
-- **iPhone:** kirim foto, video dan file lewat halaman upload di Safari, atau lewat Shortcut "Kirim ke SSD" di share sheet.
-- File langsung ditulis ke SSD dan tidak mampir di penyimpanan iPad.
+- **Mac:** mount the SSD in Finder (Go → Connect to Server) and use it like a regular drive: copy, drag, create folders, rename, delete.
+- **iPhone:** send photos, videos and files from Safari's upload page, or from a "Send to SSD" shortcut in the share sheet.
+- Files are written straight to the SSD. Nothing is staged on the iPad's own storage.
 
-Latar belakang, keputusan dan rencana lengkap ada di [docs/requirements.md](docs/requirements.md).
+Background, decisions and the full plan are in [docs/requirements.md](docs/requirements.md).
 
-## Fitur
+## Features
 
-- **Server WebDAV yang kompatibel dengan Finder:** baca, tulis, buat folder, rename/move, hapus, dan file besar (video > 4 GB).
-- **Login wajib** (Digest/Basic). Server tidak pernah berjalan tanpa autentikasi.
-- **Hanya jaringan lokal dan Tailscale.** Permintaan dari alamat lain ditolak. Layar status menampilkan alamat lokal dan alamat Tailscale (kalau ada).
-- **Penjaga SSD:** kalau SSD dicabut atau akses folder hilang, server berhenti menulis dan tidak pernah menulis ke penyimpanan iPad sebagai gantinya.
-- **Halaman upload web** di alamat yang sama: pilih banyak file sekaligus, progress per file, nama yang sudah ada tidak ditimpa (disimpan sebagai `nama (2).ext`), seret file atau folder dari komputer dengan tanggal file asli tetap terbawa.
-- **Filter file sampah macOS:** `._*` (AppleDouble) dan `.DS_Store` dari Finder tidak disimpan ke SSD (bisa dimatikan).
-- **Tanggal file dari metadata:** Finder dan Image Capture tidak mengirim tanggal file, jadi AirDock mengisi tanggal dibuat dan diubah dari EXIF foto atau metadata QuickTime video (bisa dimatikan).
-- **Rapikan foto iPhone** (tombol per folder di halaman web): menyimpan versi asli 4:3, menghapus duplikat `IMG_E*` dan semua `.AAE`. Live Photo ikut dirapikan hanya kalau dicentang. Ada pratinjau sebelum dijalankan.
-- **Mode background (opsional, default mati):** memutar audio senyap supaya server tetap jalan saat pindah aplikasi atau layar terkunci.
-- **Shortcut "Kirim ke SSD"** untuk iPhone, memakai `PUT …?rename=1` sehingga nama yang sama tidak ditimpa. Panduan: [docs/shortcut-kirim-ke-ssd.md](docs/shortcut-kirim-ke-ssd.md).
-- **Info masa berlaku aplikasi:** tanggal kedaluwarsa dan sisa hari, dengan peringatan kalau tinggal sedikit, plus panduan refresh otomatis lewat SideStore.
+- **Finder-compatible WebDAV server:** read, write, create folders, rename/move, delete, and large files (tested with a 4.5 GB video).
+- **Login is always required** (Digest or Basic auth). The server never runs without credentials.
+- **Local network and Tailscale only.** Requests from public addresses are rejected. The status screen shows both the local and Tailscale address.
+- **SSD guard:** if the SSD is unplugged or folder access is lost, writes are refused. AirDock never falls back to writing on the iPad.
+- **Web upload page** at the same address: multiple files with per-file progress, existing names are never overwritten (saved as `name (2).ext`), and you can drag files or whole folders from your computer with their original dates.
+- **macOS junk filter:** `._*` (AppleDouble) and `.DS_Store` files from Finder are not written to the SSD (can be turned off).
+- **Original dates for photos and videos:** Finder and Image Capture don't send file dates over WebDAV, so AirDock sets them from the EXIF / QuickTime metadata inside the file (can be turned off).
+- **Tidy iPhone photos** (button on each folder of the web page): keeps the original full-frame photo, removes the `IMG_E*` duplicates and all `.AAE` sidecars. Live Photos are only touched if you tick the box. Shows a preview before anything is deleted.
+- **Background mode** (optional, off by default): plays silent audio so the server keeps running when you switch apps or lock the screen.
+- **"Send to SSD" shortcut** for iPhone, using `PUT …?rename=1` so existing names are kept. Guide: [docs/send-to-ssd-shortcut.md](docs/send-to-ssd-shortcut.md).
+- **Expiry info:** shows when the app stops working (whichever comes first: provisioning profile or signing certificate) and warns you 2 days ahead.
 
-## Struktur repo
+## Repository layout
 
 ```
-AirDock/              Aplikasi iPad (SwiftUI)
+AirDock/              iPad app (SwiftUI)
   AirDockApp.swift, AppModel.swift
-  Views/              Layar status, pengaturan, pemilih folder, panduan refresh
-  Services/           Bookmark folder, Keychain, info provisioning, mode background
-AirDockCore/          Inti server (Swift package, bisa dites di Mac)
+  Views/              Status screen, settings, folder picker, refresh guide
+  Services/           Folder bookmark, Keychain, provisioning info, background mode
+AirDockCore/          Server core (Swift package, testable on a Mac)
   Sources/AirDockCore/
-    HTTP/             Server HTTP/1.1 di atas Network.framework
-    WebDAV/           Handler WebDAV kelas 2 (PROPFIND, PUT, MOVE, LOCK, ...)
-    Auth/             Login Digest/Basic
-    Net/              Daftar alamat jaringan, filter alamat lokal/Tailscale
-    Storage/          Root folder yang dijaga (deteksi SSD dicabut)
-    Web/              Halaman upload web
-    Photos/           Tanggal dari metadata, rapikan foto iPhone
-  Sources/airdock-dev-server/   Server yang sama untuk dijalankan di Mac
-  Tests/              Unit test dan integration test
-AirDock.xcodeproj     Proyek Xcode aplikasi
-Config/               Info.plist tambahan (mode background audio)
-docs/                 Requirements dan panduan Shortcut
+    HTTP/             HTTP/1.1 server on Network.framework
+    WebDAV/           WebDAV class 2 handler (PROPFIND, PUT, MOVE, LOCK, ...)
+    Auth/             Digest/Basic login
+    Net/              Network addresses, local/Tailscale address filter
+    Storage/          Guarded root folder (detects an unplugged SSD)
+    Web/              Web upload page
+    Photos/           Dates from metadata, iPhone photo tidying
+  Sources/airdock-dev-server/   The same server, runnable on a Mac
+  Tests/              Unit and integration tests
+AirDock.xcodeproj     Xcode project
+Config/               Base.xcconfig, Local.xcconfig.example (your Team ID & bundle ID),
+                      extra Info.plist (background audio mode)
+docs/                 Requirements and the shortcut guide
 ```
 
-## Kebutuhan
+## Requirements
 
-- Mac dengan **Xcode 26** atau lebih baru.
-- iPad dengan **iPadOS 18** atau lebih baru.
-- Apple ID: gratis (Personal Team, aplikasi berlaku **7 hari** lalu perlu dipasang ulang/refresh) atau Apple Developer berbayar (berlaku **1 tahun**).
-- SSD dengan partisi yang bisa ditulis iPad (APFS disarankan).
+- A Mac with **Xcode 26** or later.
+- An iPad running **iPadOS 18** or later.
+- An Apple ID. With a **paid** Apple Developer account the app runs for up to a year; with a **free** account it expires after **7 days** and has to be reinstalled or refreshed.
+- An SSD partition the iPad can write to (APFS recommended).
 
-## Instalasi ke iPad
+## Installing on the iPad
 
-### Lewat Xcode
+### Your Team ID and bundle ID
 
-1. Buka `AirDock.xcodeproj` di Xcode.
-2. Pilih target **AirDock** → **Signing & Capabilities** → **Team**: pilih Apple ID kamu (Personal Team untuk akun gratis).
-3. Kalau bundle ID ditolak (sudah dipakai orang lain), ganti **Bundle Identifier** dengan yang unik, misalnya `com.namamu.airdock`.
-4. Colok iPad ke Mac, pilih iPad sebagai tujuan, lalu **Run** (⌘R).
-5. Di iPad, aktifkan **Developer Mode** kalau diminta (Settings → Privacy & Security → Developer Mode, lalu restart).
-6. Di iPad: Settings → General → VPN & Device Management → pilih profil developer → **Trust**.
+These aren't stored in the repo. Copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (it's in `.gitignore`) and fill it in:
 
-Dengan Apple ID gratis, ulangi Run dari Xcode sebelum 7 hari habis (data dan pengaturan tetap), atau pakai SideStore.
+```
+DEVELOPMENT_TEAM = <your Team ID>
+PRODUCT_BUNDLE_IDENTIFIER = com.yourname.airdock
+```
 
-### Lewat SideStore (`.ipa`)
+Your Team ID is in Xcode → Settings → Accounts. The bundle ID must be unique; if Apple rejects it, pick another one. Don't set these in Xcode's Signing tab instead: that writes them into `project.pbxproj`, which is committed.
 
-SideStore bisa memasang dan me-refresh aplikasi langsung dari iPad, jadi Mac tidak dibutuhkan tiap 7 hari. Build `.ipa` tanpa tanda tangan (SideStore yang menandatanganinya):
+Without `Local.xcconfig`, the bundle ID falls back to `com.example.airdock` and you have to pick a team in Xcode.
+
+### With Xcode
+
+1. Create `Config/Local.xcconfig` as described above.
+2. Open `AirDock.xcodeproj`.
+3. Connect the iPad, select it as the run destination and press **Run** (⌘R).
+4. If asked, turn on **Developer Mode** on the iPad (Settings → Privacy & Security → Developer Mode, then restart).
+5. If asked, trust the developer on the iPad (Settings → General → VPN & Device Management).
+
+After the first install over USB, Xcode can install over Wi-Fi (Window → Devices and Simulators → **Connect via network**), so the SSD can stay plugged into the iPad.
+
+### Free Apple ID: SideStore (optional)
+
+With a free Apple ID the app expires every 7 days. [SideStore](https://sidestore.io) can re-sign and refresh it from the iPad itself, so you don't need the Mac every week. You don't need it with a paid account.
+
+Build an unsigned `.ipa` (SideStore signs it):
 
 ```bash
 xcodebuild -project AirDock.xcodeproj -scheme AirDock -configuration Release \
@@ -77,54 +92,43 @@ cp -R build/Build/Products/Release-iphoneos/AirDock.app build/Payload/
 (cd build && zip -qr AirDock.ipa Payload)
 ```
 
-Kirim `build/AirDock.ipa` ke iPad (misalnya lewat AirDrop), lalu buka di SideStore → **My Apps** → **+**. Folder `build/` sudah ada di `.gitignore`.
+AirDrop `build/AirDock.ipa` to the iPad, then open SideStore → **My Apps** → **+**. To refresh automatically, add a daily Shortcuts automation that runs SideStore's **Refresh All Apps** at a time you're not using AirDock (a refresh reinstalls AirDock and closes it). AirDock shows a step-by-step guide when the expiry date gets close.
 
-Setup SideStore dan refresh otomatis lewat Shortcuts dijelaskan di [docs/requirements.md](docs/requirements.md) (bagian Keputusan) dan di layar "Refresh otomatis" di aplikasi.
+Note: SideStore needs its LocalDevVPN, and iOS only allows one VPN at a time, so it can't run alongside Tailscale.
 
-### Nilai pribadi (Team ID dan bundle ID)
+## Usage
 
-Team ID Apple dan bundle ID tidak disimpan di repo. Salin `Config/Local.xcconfig.example` menjadi
-`Config/Local.xcconfig` (sudah di `.gitignore`), lalu isi:
+1. Open AirDock → ⚙︎ **Settings** → set a username and password (at least 8 characters). The default port is 8080.
+2. Choose the destination folder on the SSD (on the APFS partition).
+3. Tap **Start**. Keep AirDock on screen (or turn on background mode), ideally with the iPad charging.
+4. **Mac:** Finder → Go → Connect to Server (⌘K) → `http://<ipad-address>:8080/`, then log in.
+5. **iPhone:** open the same address in Safari to upload.
 
-```
-DEVELOPMENT_TEAM = <Team ID kamu>
-PRODUCT_BUNDLE_IDENTIFIER = com.namamu.airdock
-```
-
-Tanpa file ini, bundle ID memakai `com.example.airdock` dan Team harus dipilih manual di Xcode.
-
-## Pemakaian
-
-1. Buka AirDock → ⚙︎ **Pengaturan** → isi username dan password (minimal 8 karakter). Port default 8080.
-2. Pilih folder tujuan di SSD (di partisi APFS).
-3. Tekan **Start**. Biarkan AirDock terbuka di layar (atau aktifkan mode background) dan iPad sebaiknya dicolok ke charger.
-4. **Mac:** Finder → Go → Connect to Server (⌘K) → `http://<alamat-ipad>:8080/`, lalu login.
-5. **iPhone:** buka alamat yang sama di Safari untuk upload.
-
-Alamat iPad tampil di layar status AirDock (alamat lokal, dan alamat Tailscale kalau Tailscale aktif).
+The iPad's addresses are shown on AirDock's status screen (local, plus Tailscale when it's on).
 
 Tips:
 
-- **Pindah jaringan:** alamat iPad ikut berubah. Eject dulu mount lama di Finder sebelum connect ke alamat baru, supaya Finder tidak menggantung.
-- **Hotspot iPhone:** transfer antara iPhone, iPad dan Mac lewat hotspot tetap lokal dan **tidak memakai kuota** data seluler.
-- **Beda jaringan:** pasang Tailscale di iPad dan perangkat pengirim, lalu pakai alamat Tailscale iPad. Login tetap wajib.
+- **Switching networks** changes the iPad's address. Eject the old mount in Finder before connecting to the new one, or Finder may hang.
+- **iPhone hotspot:** traffic between the iPhone, iPad and Mac stays local and **doesn't use mobile data**.
+- **Very large files** (tens of GB): upload them from the web page in Safari on the Mac. It's faster than Finder and doesn't need free space on the Mac, because Finder first writes each file to the Mac's disk before sending it.
+- **iPhone photos via the Mac:** connect the iPhone, open **Image Capture** and choose a folder on the AirDock drive as the import destination. Set the iPhone to Settings → Photos → Transfer to Mac or PC → **Keep Originals** so photos aren't converted. Afterwards, use **Tidy iPhone photos** on the web page.
+- **Different networks:** install Tailscale on the iPad and the sending device, and use the iPad's Tailscale address. Login is still required.
 
-## Pengembangan
+## Development
 
-Inti server bisa dites dan dijalankan di Mac tanpa iPad:
+The server core can be tested and run on a Mac without an iPad:
 
 ```bash
 cd AirDockCore
-swift test                                                   # unit + integrasi
-swift run airdock-dev-server <folder> --port 8099 [--verbose] # server yang sama, di Mac
+swift test                                                    # unit + integration tests
+swift run airdock-dev-server <folder> --port 8099 [--verbose] # the same server, on the Mac
 ```
 
-Opsi lain dev server: `--user`, `--password` (default `airdock`/`airdock`), `--keep-junk` (jangan saring file sampah macOS).
+Other dev server options: `--user`, `--password` (default `airdock`/`airdock`), `--keep-junk` (don't filter macOS junk files).
 
-## Batasan yang diketahui
+## Known limitations
 
-- **Harus di foreground** secara bawaan. iPadOS menghentikan server beberapa detik setelah AirDock masuk background, dan drive di Finder terputus. Split View/Stage Manager tetap dihitung foreground. Mode background membantu, tapi bukan izin resmi: iPadOS tetap bisa menutup AirDock kalau memori penuh, dan baterai lebih boros.
-- **Aplikasi Files di iPhone/iPad tidak mendukung WebDAV**, jadi dari iPhone pakai Safari atau Shortcut.
-- **Finder tidak mengirim tanggal dokumen** lewat WebDAV. Foto dan video mendapat tanggal dari metadata. File lain bertanggal hari ini, kecuali diunggah lewat halaman web.
-- **Wi-Fi yang lambat** (latensi tinggi) membuat Finder terasa lambat, terutama untuk banyak file kecil. Hotspot iPhone atau jaringan yang lebih dekat biasanya lebih cepat. WebDAV memang lebih lambat dari SMB.
-- Dengan Apple ID gratis, aplikasi kedaluwarsa tiap 7 hari dan harus di-refresh (Xcode atau SideStore).
+- **Foreground by default.** iPadOS suspends the server a few seconds after AirDock goes to the background, and the Finder mount drops. Split View and Stage Manager count as foreground. Background mode helps but isn't an official permission: iPadOS can still close AirDock when memory runs low, and it uses more battery.
+- **The Files app on iPhone/iPad doesn't support WebDAV**, so use Safari or the shortcut from the iPhone.
+- **Finder doesn't send document dates** over WebDAV. Photos and videos get their date from metadata; other files copied through Finder get today's date unless uploaded from the web page.
+- **Slow Wi-Fi** (high latency) makes Finder feel sluggish, especially with many small files. An iPhone hotspot is often faster. WebDAV is also slower than SMB in general.

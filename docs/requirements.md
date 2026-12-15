@@ -1,119 +1,117 @@
 # AirDock: requirements
 
-Status: draft, belum ada kode. Ditulis 2026-12-15.
+Status: version 1 is implemented and installed on the iPad. Items marked "not tested yet" still need checking on real devices.
 
-## Masalah
+## Problem
 
-- Storage iPhone penuh. File (foto, video, dokumen) mau dipindah ke SSD eksternal.
-- SSD hanya stabil kalau dicolok ke **iPad**. Di Mac koneksinya putus-putus.
-- Tidak punya perangkat Windows.
-- iPadOS tidak punya fitur file server, jadi Mac dan iPhone tidak bisa menulis langsung ke SSD yang dicolok di iPad.
+- The iPhone's storage is full. Photos, videos and documents need to move to an external SSD.
+- The SSD is only reliable when plugged into the **iPad**; on the Mac it keeps disconnecting.
+- iPadOS has no file server, so the Mac and iPhone can't write directly to an SSD plugged into the iPad.
 
-## Tujuan
+## Goal
 
-AirDock adalah aplikasi iPad yang menjadikan SSD yang dicolok di iPad sebagai **file server di jaringan lokal**:
+AirDock is an iPad app that turns the SSD plugged into the iPad into a **file server on the local network**:
 
-1. **Dari Mac:** SSD bisa di-mount di Finder (Go → Connect to Server) dan dipakai seperti drive biasa: Cmd+C / Cmd+V, drag & drop, buat folder, rename, hapus.
-2. **Dari iPhone:** file dan foto bisa dikirim ke SSD lewat halaman upload di Safari, dan (fase berikutnya) lewat Shortcut di share sheet ("Kirim ke SSD").
-3. **File langsung ditulis ke SSD**, tidak mampir di penyimpanan iPad.
-4. **Opsional:** bisa diakses dari luar jaringan lewat Tailscale (alamat iPad tetap).
+1. **From the Mac:** mount the SSD in Finder (Go → Connect to Server) and use it like a regular drive: copy/paste, drag and drop, create folders, rename, delete.
+2. **From the iPhone:** send files and photos to the SSD from an upload page in Safari, or from a "Send to SSD" shortcut in the share sheet.
+3. **Files are written straight to the SSD**, never staged on the iPad's own storage.
+4. **Optional:** reachable from other networks through Tailscale (stable iPad address).
 
-## Pengguna dan perangkat
+## Users and devices
 
-- Satu pengguna, perangkat milik sendiri: Mac (Apple Silicon, Xcode sudah terpasang, sisa disk ±51 GB), iPad, iPhone.
-- Jaringan: sering pakai **hotspot iPhone** (subnet `172.20.10.x`), kadang Wi-Fi rumah.
+- One user with their own Mac (Apple Silicon, Xcode), iPad (iPad Air, M1, USB-C, iPadOS 18) and iPhone.
+- Network: often the **iPhone hotspot** (`172.20.10.x`), sometimes home Wi-Fi.
 
-## Skenario tanpa Mac
+## Without a Mac
 
-Pengguna sering tidak membawa Mac. Alur ini harus jalan tanpa Mac sama sekali:
+The user often doesn't carry the Mac. This flow has to work without it:
 
-- iPad + SSD menyala, AirDock dibuka di iPad.
-- iPhone menyalakan hotspot, iPad tersambung ke hotspot itu (atau keduanya di Wi-Fi yang sama).
-- iPhone membuka alamat AirDock di Safari dan upload file langsung ke SSD.
-- Mac hanya diperlukan untuk memasang ulang aplikasi tiap 7 hari (Apple ID gratis). Aplikasi perlu menampilkan **sisa hari sebelum kedaluwarsa** supaya pengguna bisa memasang ulang sebelum bepergian. Opsi untuk memperbarui tanpa Mac (misalnya SideStore) dicatat di pertanyaan terbuka.
+- iPad + SSD on, AirDock open on the iPad.
+- The iPhone turns on its hotspot and the iPad joins it (or both are on the same Wi-Fi).
+- The iPhone opens AirDock's address in Safari and uploads straight to the SSD.
+- The Mac is only needed to reinstall the app when it expires. The app shows **how many days are left** so it can be renewed before a trip.
 
-## Keputusan (2026-12-15)
+## Decisions
 
-- **SideStore dipakai** untuk memasang dan memperbarui AirDock di iPad, supaya tidak perlu Mac tiap 7 hari. Xcode tetap dipakai untuk build dan pemasangan pertama. Setup: `iloader` di Mac (sekali), LocalDevVPN dari App Store, refresh otomatis di SideStore aktif. Disarankan memakai Apple ID cadangan (risiko akun terkunci lewat server Anisette).
-  - AirDock + SideStore memakai 2 dari 3 slot aplikasi Apple ID gratis.
-  - Kalau SideStore telanjur kedaluwarsa atau pairing file harus diganti, tetap butuh komputer. Peringatan F9 membantu mencegahnya.
-  - **Refresh otomatis lewat Shortcuts (riset kode sumber SideStore branch `develop`, 2026-12-15):** SideStore punya App Shortcut **"Refresh All Apps"** (`RefreshAllAppsIntent`, iOS/iPadOS 17+). Rencana: buat **Personal Automation** di aplikasi Shortcuts iPad, misalnya *Time of Day* tiap hari dan/atau *Charger connected*, dengan aksi "Refresh All Apps", setel **Run Immediately**. Refresh gagal (error `noConnection` / `noVPN`) kalau Wi-Fi atau LocalDevVPN mati, jadi LocalDevVPN dibiarkan menyala. **Dicek di tag `0.7.0-alpha` (2026-12-15):** `RefreshAllAppsIntent` ada di versi rilis, jalan di background (tidak membuka SideStore). Batas ±27 detik: kalau refresh belum selesai, SideStore minta dilanjutkan di foreground (`requestToContinueInForeground`), jadi refresh yang lambat masih bisa memunculkan prompt. Belum dites di iPad.
-  - **Jangan pakai pemicu "Charger connected":** refresh memasang ulang AirDock, sehingga AirDock yang sedang jalan tertutup dan transfer terputus. Pakai *Time of Day* di jam AirDock tidak dipakai (misalnya 03.00, Daily, Run Immediately).
-  - **Di AirDock (sudah dibuat):** layar panduan "Refresh otomatis" (langkah setup + tombol buka Shortcuts), tampilan "Terakhir diperbarui" dari `CreationDate` provisioning profile, dan peringatan kalau automation ditandai aktif tapi refresh terakhir > 36 jam lalu.
-  - Ada fitur "cellular refresh" di kode `develop` (April 2026) yang memakai shortcut untuk mematikan/menyalakan data seluler. Belum jelas sudah dirilis; tidak dipakai di rencana.
-  - URL scheme SideStore (`sidestore://`) hanya untuk install app dan menambah source, tidak ada perintah refresh.
-- **Tailscale dipakai** untuk akses dari jaringan lain (misalnya iPad + SSD di rumah, pengirim di luar). AirDock tidak memuat kode Tailscale; Tailscale dipasang sebagai aplikasi di iPad, iPhone dan Mac. AirDock cukup menampilkan alamat Tailscale iPad (IP `100.x.y.z` dan nama MagicDNS) di layar status selain alamat lokal (lihat F5).
-  - Jaringan lokal / hotspot iPhone tetap jalur utama karena lebih cepat. Tailscale untuk saat beda jaringan.
-  - Server tetap wajib login (F8) walaupun lewat Tailscale.
-  - iOS hanya mengizinkan **satu VPN aktif**: Tailscale dan LocalDevVPN (SideStore) tidak bisa menyala bersamaan.
-  - Tailscale tidak mempercepat koneksi di jaringan yang sama; paket tetap lewat Wi-Fi yang sama (ditambah enkripsi). Lambatnya Finder di Wi-Fi rumah (2026-12-15) disebabkan latensi Wi-Fi: Mac → router rata-rata 108 ms, buka koneksi Mac → iPad 0,5–1,5 detik.
+- **Signing and expiry.** The app currently runs on a development certificate from an earlier paid Apple Developer membership, so it works until **20 April 2027** (when the certificate expires) without weekly refreshes. After that, either renew the membership (1 year per install) or use a free Apple ID (7 days per install) with SideStore.
+- **SideStore is the fallback for a free Apple ID**, so the app can be refreshed from the iPad without the Mac every week. Xcode is still used for builds and the first install. Setup: `iloader` on the Mac (once), LocalDevVPN from the App Store, auto-refresh on. Using a secondary Apple ID is recommended (account-lock risk through the Anisette server).
+  - AirDock + SideStore use 2 of the 3 app slots of a free Apple ID.
+  - If SideStore itself expires or the pairing file has to be replaced, a computer is needed again. The expiry warning (F9) helps avoid that.
+  - **Auto-refresh through Shortcuts:** SideStore has an App Shortcut **"Refresh All Apps"** (`RefreshAllAppsIntent`, iOS/iPadOS 17+), confirmed in release `0.7.0-alpha`. It runs in the background without opening SideStore, but if the refresh takes longer than ~27 seconds SideStore asks to continue in the foreground. Plan: a daily **Time of Day** automation (e.g. 03:00, Run Immediately). Refresh fails without Wi-Fi or with LocalDevVPN off. Not tested on the iPad yet.
+  - **Don't use the "Charger connected" trigger:** a refresh reinstalls AirDock, which closes it and drops any transfer.
+  - **In AirDock:** a "Refresh automatically" guide (setup steps + button to open Shortcuts), "Last refreshed" from the provisioning profile's `CreationDate`, and a warning if the automation is marked active but the last refresh is older than 36 hours. The guide only shows when 14 days or fewer are left.
+  - SideStore's URL scheme (`sidestore://`) can only install apps and add sources; there's no refresh command.
+- **Tailscale** for access from other networks (e.g. iPad + SSD at home, sender elsewhere). AirDock contains no Tailscale code; the Tailscale app runs on each device. AirDock shows the iPad's Tailscale address (`100.x.y.z` and the MagicDNS name) next to the local addresses (F5).
+  - The local network / iPhone hotspot stays the main path because it's faster.
+  - Login is still required over Tailscale (F8).
+  - iOS allows **one active VPN at a time**: Tailscale and LocalDevVPN (SideStore) can't run together.
+  - On the same network Tailscale doesn't make things faster; traffic still goes over the same Wi-Fi, plus encryption. Slow Finder on Wi-Fi was traced to Wi-Fi latency (Mac → router ~108 ms on average, opening a connection to the iPad 0.5–1.5 s).
+- **Own WebDAV server** on `Network.framework` instead of GCDWebServer, which is unmaintained and stages uploads in the iPad's temp folder (breaks goal 3). Target iPadOS 18.
 
-## Fungsi (versi pertama)
+## Features (version 1)
 
-### Aplikasi iPad
-- **F1. Pilih folder tujuan:** pemilih folder (document picker) untuk memilih folder di SSD. Akses disimpan (security-scoped bookmark) supaya tidak perlu pilih ulang setiap buka aplikasi.
-- **F2. Deteksi akses hilang:** kalau SSD dicabut atau bookmark kedaluwarsa, tampilkan status jelas dan minta pilih ulang. Server tidak boleh menulis ke tempat lain (misalnya storage iPad) sebagai gantinya.
-- **F3. Server WebDAV** di port yang bisa diatur (default 8080), root = folder SSD terpilih. Harus kompatibel dengan Finder: baca, tulis, buat folder, rename/move, hapus, file besar (video > 4 GB).
-- **F4. Halaman upload web** di alamat yang sama (atau path `/upload`) untuk iPhone dan browser: pilih banyak file, progress per file, daftar isi folder.
-- **F5. Layar status:** alamat server (IP lokal + hostname, dan IP Tailscale kalau ada), status SSD, tombol Start/Stop, log aktivitas transfer terakhir, sisa ruang SSD.
-- **F6. Tetap hidup selama dipakai:** matikan auto-lock (`isIdleTimerDisabled`) selama server berjalan. Tampilkan peringatan bahwa server berhenti kalau aplikasi ditutup atau pindah ke aplikasi lain.
-- **F7. Saring file sampah Finder:** jangan simpan `._*` (AppleDouble) dan `.DS_Store` ke SSD, atau sediakan opsi untuk itu.
+### iPad app
+- **F1. Choose the destination folder** with the document picker. Access is kept as a security-scoped bookmark so it doesn't have to be picked again.
+- **F2. Detect lost access:** when the SSD is unplugged or the bookmark expires, show a clear status and ask to pick again. The server must never write anywhere else (e.g. the iPad's storage) instead.
+- **F3. WebDAV server** on a configurable port (default 8080) with the chosen SSD folder as root. Must work with Finder: read, write, create folders, rename/move, delete, large files (video > 4 GB).
+- **F4. Web upload page** at the same address for iPhone and browsers: multiple files, per-file progress, folder listing.
+- **F5. Status screen:** server address (local IP + hostname, Tailscale IP if any), SSD status, Start/Stop, recent transfer log, free space on the SSD.
+- **F6. Stay alive while in use:** disable auto-lock (`isIdleTimerDisabled`) while the server runs, and warn that the server stops when the app is closed or sent to the background.
+- **F7. Filter Finder junk:** don't store `._*` (AppleDouble) and `.DS_Store` on the SSD (with an option to turn it off).
 
-### Keamanan
-- **F8. Login wajib** (username + password, diatur di aplikasi). Jangan pernah membuka server tanpa autentikasi, karena jaringan bisa berupa Wi-Fi umum.
-- Server hanya mendengarkan di jaringan lokal / Tailscale. Tidak ada akses internet publik.
+### Security
+- **F8. Login required** (username + password set in the app). Never serve without authentication; the network may be public Wi-Fi.
+- The server only accepts clients from the local network / Tailscale. No public internet access.
+- **F9. Expiry warning:** show the days left before the app expires and a clear warning at 2 days or fewer.
 
-- **F9. Peringatan kedaluwarsa:** tampilkan sisa hari sebelum aplikasi kedaluwarsa (Apple ID gratis = 7 hari) dan peringatan jelas kalau tersisa 2 hari atau kurang.
+### Added after version 1
+- **Tidy iPhone photos:** a button on each folder of the web page. Photos shot in 16:9 (or edited) are imported twice by Image Capture: the full 4:3 original `IMG_1905.*` and the cropped version `IMG_E1905.*`, plus `.AAE` files. Tidying **keeps the 4:3 original** and deletes the `E` version (only when an original of the same kind exists) and all `.AAE` files. Live Photos (with a `.MOV`) are only tidied when "also tidy Live Photos" is ticked. Shows a preview and runs only after confirmation. `POST ?tidy=` requires the header `X-AirDock: 1` so other sites can't trigger it.
+- **File dates:** Finder and Image Capture don't send file dates over WebDAV. AirDock sets the created + modified dates from photo/video metadata (EXIF `DateTimeOriginal` + offset, QuickTime `creationdate`). The web page sends `X-OC-Mtime`. Setting in the app, on by default.
+- **Folder upload from the web page** (drag a folder, or "choose folder" on the Mac), keeping the original dates.
+- **"Send to SSD" shortcut** for the iPhone share sheet. The server supports it (`PUT …?rename=1`: never overwrites, saves as `name (2).ext`); guide in [send-to-ssd-shortcut.md](send-to-ssd-shortcut.md). Not tested on the iPhone yet.
+- **Background mode** (see limitations below).
 
-### Tambahan (2026-12-15)
-- **Rapikan foto iPhone:** tombol di halaman web per folder. Foto yang dipotret dalam format 16:9 (atau diedit) diimpor Image Capture dua kali: asli 4:3 penuh `IMG_1905.*` dan versi terpotong `IMG_E1905.*`, plus `.AAE`. Perapian **menyimpan versi asli 4:3** dan menghapus versi `E` (hanya kalau versi asli dengan jenis yang sama ada) serta semua `.AAE`. Live Photo (ada `.MOV`) hanya ikut dirapikan kalau kotak "Rapikan juga Live Photo" dicentang. Pratinjau dulu, jalan setelah disetujui. Aksi `POST ?tidy=` butuh header `X-AirDock: 1` supaya tidak bisa dipicu situs lain.
-- **Tanggal file:** Finder / Image Capture tidak mengirim tanggal file lewat WebDAV. AirDock mengisi tanggal dibuat + diubah dari metadata foto/video (EXIF `DateTimeOriginal` + offset, QuickTime `creationdate`); upload dari halaman web mengirim `X-OC-Mtime`. Opsi di Pengaturan, default aktif.
+### Later
+- **Google Drive inbox, for emergencies only.** The main path stays direct transfer to the SSD (F3/F4). Google Drive is a fallback when the user is away from the iPad or AirDock has expired. iCloud isn't big enough; Google Drive has ~400 GB and is already synced in Finder (Google Drive for desktop).
+  - **In an emergency:** put files in an `AirDock Inbox` folder on Google Drive from the iPhone (Google Drive app / share sheet) or the Mac (Finder).
+  - **Manual sync:** a **"Sync from Google Drive"** button in AirDock. Nothing moves automatically. When pressed: download each inbox file **straight to the SSD folder**, check the size matches, then remove it from the inbox. Show per-file progress and a summary (succeeded / failed).
+  - **Inbox status:** when the app opens (and on pull to refresh), AirDock only **checks** the inbox, without moving anything, and shows the number of files, total size, names + dates, and when it last checked. Rule: **anything in the inbox hasn't reached the SSD yet**. Failed files stay in the inbox with an error message.
+  - **Implementation: Google Drive API** with OAuth login in AirDock (free OAuth client in Google Cloud, minimal scope). Download straight to the SSD without staging on the iPad. The API only lists finished uploads. (Going through the Files app's file provider was rejected as unreliable.)
+  - Limits: needs internet; uploading from the iPhone over cellular uses data.
+  - Optional: background check (BackgroundTasks, scheduled by iPadOS, not guaranteed) for a badge with the number of pending files.
+- Bonjour / mDNS so the iPad shows up in Finder automatically.
+- HTTPS option.
 
-### Fase berikutnya (bukan versi pertama)
-- **Inbox Google Drive, khusus kasus darurat.** Jalur utama tetap transfer langsung ke SSD (F3/F4). Google Drive hanya cadangan kalau pengguna jauh dari iPad atau AirDock sedang kedaluwarsa. iCloud pengguna tidak cukup; Google Drive punya ±400 GB dan sudah tersinkron di Finder Mac (Google Drive for desktop).
-  - **Saat darurat:** pengguna menaruh file ke folder `AirDock Inbox` di Google Drive dari iPhone (aplikasi Google Drive / share sheet) atau dari Mac (Finder).
-  - **Sinkronisasi manual:** di AirDock ada tombol **"Sinkronkan dari Google Drive"**. Tidak ada pemindahan otomatis. Saat ditekan: unduh tiap file di inbox **langsung ke folder SSD**, cek ukuran sama, lalu hapus dari inbox. Tampilkan progress per file dan ringkasan (berhasil / gagal).
-  - **Status inbox:** saat aplikasi dibuka (dan saat ditarik untuk refresh), AirDock hanya **mengecek** isi inbox tanpa memindahkan apa pun, lalu menampilkan jumlah file, total ukuran, daftar nama + tanggal, dan kapan terakhir dicek. Aturan: **isi inbox = belum terkirim ke SSD**. File yang gagal tetap di inbox dengan pesan error.
-  - **Implementasi: Google Drive API** (dulu "Opsi B") dengan login OAuth di AirDock (OAuth client gratis di Google Cloud, scope seminimal mungkin). Unduh langsung ke SSD tanpa mampir di storage iPad. API hanya menampilkan upload yang sudah selesai. (Opsi lewat file provider di aplikasi Files tidak dipakai karena kurang andal.)
-  - Batasan: butuh internet; upload dari iPhone lewat seluler memakai kuota.
-  - Opsional: cek di background (BackgroundTasks, jadwal ditentukan iPadOS, tidak dijamin) untuk badge jumlah file tertunda di ikon aplikasi.
-- Shortcut iOS "Kirim ke SSD" di share sheet iPhone. **Server sudah mendukung** (`PUT …?rename=1`: tidak menimpa, simpan sebagai `nama (2).ext`); panduan membuat shortcut di [shortcut-kirim-ke-ssd.md](shortcut-kirim-ke-ssd.md). Belum dites di iPhone.
-- Bonjour / mDNS supaya iPad muncul otomatis di Finder.
-- Opsi HTTPS.
+## Known iPadOS limitations
 
-## Batasan iPadOS yang sudah diketahui
+- By default the app **must be in the foreground**. In the background iPadOS stops the server within seconds and the Finder mount drops.
+  - Split View / Stage Manager with another app still counts as foreground, so the server keeps running.
+  - **Background mode** (setting, off by default): AirDock plays silent audio (`UIBackgroundModes: audio`, `.mixWithOthers`) so it isn't suspended when switching apps or locking the screen. It's not an official permission for servers: iPadOS can still close AirDock when memory runs low, and calls/FaceTime pause the audio (AirDock resumes it afterwards). Uses more battery. Not tested on the iPad yet.
+- The iPad should be charging while the server runs. A USB-C hub with a PD port lets the charger and the SSD share the iPad's single port.
+- Access to a folder on an external drive can be lost after the SSD is unplugged and plugged back in. Handled by F2; still to be tested on the device.
+- Finder over WebDAV is slower than SMB, especially with many small files.
+- The Files app on iOS/iPadOS doesn't support WebDAV ("Connect to Server" is SMB only).
 
-- Secara bawaan aplikasi **harus di foreground**. Di background, iPadOS menghentikan server dalam hitungan detik. Drive di Finder akan terputus.
-  - Split View / Stage Manager dengan aplikasi lain tetap dihitung foreground, jadi server jalan terus.
-  - **Mode background (opsi di Pengaturan, default mati, dibuat 2026-12-15):** AirDock memutar audio senyap (`UIBackgroundModes: audio`, `.mixWithOthers`) supaya tidak dibekukan saat pindah aplikasi atau layar terkunci. Bukan izin resmi untuk server; iPadOS tetap bisa menutup AirDock kalau memori penuh, dan telepon/FaceTime menjeda audio (AirDock melanjutkannya setelah selesai). Baterai lebih boros. Belum dites di iPad.
-- iPad sebaiknya dicolok ke charger saat server berjalan. Kalau SSD butuh daya lebih, pakai hub USB-C dengan port PD.
-- Akses ke folder di drive eksternal bisa hilang setelah SSD dicabut-colok. Ini harus dites dan ditangani (F2).
-- Finder lewat WebDAV lebih lambat dari SMB, terutama untuk banyak file kecil.
+## Technical design
 
-## Rencana teknis (usulan, belum diputuskan)
+- Swift + SwiftUI, iPadOS 18+.
+- `AirDockCore`: a Swift package with no dependencies (HTTP/1.1 + WebDAV class 2 on `Network.framework`, Digest/Basic auth, streaming uploads written straight to the SSD), testable on the Mac.
+- All file access goes through `startAccessingSecurityScopedResource()` on the bookmarked URL, and every request checks that the root is still on the SSD volume that was chosen (never on the iPad's internal volume).
+- Install on the iPad with Xcode (USB first, then over Wi-Fi).
 
-- Swift + SwiftUI, target iPadOS (versi minimum mengikuti iPad pengguna).
-- Server WebDAV: pakai library yang terbukti kompatibel dengan Finder (kandidat: GCDWebServer `GCDWebDAVServer` + `GCDWebUploader`; library ini sudah tidak aktif dikembangkan, jadi bandingkan dulu dengan alternatif yang masih dirawat) atau implementasi sendiri di atas `Network.framework`.
-- Semua penulisan file lewat `startAccessingSecurityScopedResource()` pada URL bookmark.
-- Pemasangan ke iPad lewat Xcode dengan iPad dicolok ke Mac.
+## SideStore notes
 
-## Pertanyaan terbuka
+From the SideStore docs (github.com/SideStore/SideStore-Docs, read 2026-12-15; latest release `0.7.0-alpha`, 2026-09-15, still beta):
 
-1. ~~Apple ID gratis atau berbayar?~~ **Diputuskan: Apple ID gratis (Personal Team), hanya untuk iPad pengguna sendiri.** Konsekuensi: aplikasi kedaluwarsa tiap 7 hari dan dipasang ulang dari Xcode (data dan pengaturan tetap). Jangan pakai fitur yang butuh akun berbayar (push notification, iCloud, App Groups lintas aplikasi, distribusi TestFlight/App Store).
-2. Versi iPadOS di iPad (Settings → General → About)? Menentukan target minimum.
-4. Model iPad dan iPhone (USB-C atau Lightning).
-5. ~~Perlu memperbarui aplikasi tanpa Mac?~~ **Diputuskan: pakai SideStore** (lihat Keputusan). Alternatif kalau SideStore bermasalah: Apple Developer berbayar (berlaku setahun).
+- A computer is only needed for the first install (through `iloader`) and whenever the **pairing file** has to be replaced. Pairing files can expire after an iPad update/reset, and sometimes randomly.
+- Refreshing on the iPad needs the **LocalDevVPN** app on and **Wi-Fi** (cellular doesn't work). Apple ID login goes through an "Anisette" server.
+- SideStore itself also expires after 7 days and gets refreshed too. **If SideStore has already expired it can't be opened, so a computer is needed again.** The key is to refresh **before** it expires (automatically in the background, or manually by tapping the day counter in My Apps).
+- Free Apple ID limits: 3 active apps (SideStore included) and 10 App IDs per week.
+- Not tested yet: refreshing over the iPhone hotspot.
 
-   Temuan dari dokumentasi SideStore (github.com/SideStore/SideStore-Docs, dibaca 2026-12-15; rilis terakhir `0.7.0-alpha`, 2026-09-15, masih beta):
-   - Komputer hanya untuk instalasi awal (lewat `iloader`), plus setiap kali **pairing file** harus diganti. Pairing file bisa kedaluwarsa setelah update/reset iPad, dan kadang secara acak.
-   - Refresh di iPad butuh aplikasi **LocalDevVPN** menyala dan **Wi-Fi** (jaringan seluler tidak bisa). Login Apple ID lewat server "Anisette".
-   - SideStore sendiri juga punya masa berlaku 7 hari dan ikut di-refresh. **Kalau SideStore sudah telanjur kedaluwarsa, ia tidak bisa dibuka, jadi perlu komputer lagi.** Kuncinya: refresh **sebelum** kedaluwarsa (bisa otomatis di background, atau manual dengan mengetuk penghitung hari di My Apps).
-   - Batas Apple ID gratis: 3 aplikasi aktif (SideStore termasuk) dan 10 App ID per minggu.
-   - Belum dites: refresh lewat hotspot iPhone.
+## Done criteria (version 1)
 
-## Kriteria selesai (versi pertama)
-
-- Dari Finder di Mac: connect ke iPad, salin folder berisi foto + satu video > 4 GB ke SSD, rename, hapus. Semua berhasil, file utuh (ukuran sama, bisa dibuka).
-- Dari Safari di iPhone: upload beberapa foto sekaligus, file muncul di SSD.
-- Cabut SSD saat server jalan: aplikasi menampilkan status "SSD tidak tersambung", tidak ada file tertulis ke storage iPad, dan setelah dicolok ulang bisa dipakai lagi.
-- Akses tanpa password ditolak.
+- From Finder on the Mac: connect to the iPad, copy a folder with photos plus a video > 4 GB to the SSD, rename, delete. Everything works and files are intact (same size, opens fine). *Verified on the Mac with the same server core, including a 4.5 GB file; to be repeated with the iPad.*
+- From Safari on the iPhone: upload several photos at once; they show up on the SSD.
+- Unplug the SSD while the server runs: the app shows "SSD not connected", nothing is written to the iPad's storage, and it works again after plugging the SSD back in.
+- Access without a password is rejected.
