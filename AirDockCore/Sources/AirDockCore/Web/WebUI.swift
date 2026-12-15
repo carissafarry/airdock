@@ -71,7 +71,7 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
       <strong id="tidy-title">Rapikan foto iPhone</strong>
       <div class="meta" style="text-align:left;margin-top:4px" id="tidy-desc"></div>
       <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px">
-        <input type="checkbox" id="tidy-live"> Rapikan juga Live Photo (foto + video .MOV)
+        <input type="checkbox" id="tidy-live"> Hapus juga video .MOV versi E (bagian video Live Photo)
       </label>
       <div id="tidy-list" style="margin-top:8px;font-size:14px;max-height:320px;overflow:auto"></div>
       <div class="actions" style="margin:12px 0 0">
@@ -374,18 +374,15 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
       var list = $("tidy-list"); list.textContent = "";
       var del = data.actions.filter(function (a) { return a.op === "delete"; });
       $("tidy-panel").hidden = false;
-      var skipped = data.skippedLive ? " " + data.skippedLive + " Live Photo dilewati (centang kotak di bawah untuk ikut merapikan)." : "";
+      var skipped = data.skippedLive ? " " + data.skippedLive + " video .MOV versi E dibiarkan (centang kotak di bawah untuk ikut menghapusnya)." : "";
       $("tidy-apply").hidden = false;
       if (!del.length) {
-        $("tidy-desc").textContent = data.skippedLive && !$("tidy-live").checked
-          ? "Semua foto yang bisa dirapikan di folder ini adalah Live Photo (" + data.skippedLive +
-            "). Centang \"Rapikan juga Live Photo\" di bawah kalau ingin merapikannya."
-          : "Tidak ada yang perlu dirapikan di folder ini.";
+        $("tidy-desc").textContent = "Tidak ada yang perlu dirapikan di folder ini." + skipped;
         $("tidy-apply").disabled = true;
         return;
       }
       $("tidy-apply").disabled = false;
-      $("tidy-desc").textContent = "Versi asli (4:3, tanpa E) disimpan. Versi IMG_E… dan file .AAE dihapus: " +
+      $("tidy-desc").textContent = "Versi asli (4:3, tanpa E) disimpan. Foto IMG_E… dan file .AAE dihapus: " +
         del.length + " file. Tidak bisa dibatalkan." + skipped;
       del.forEach(function (a) { list.appendChild(el("div", "err", "Hapus: " + a.name)); });
     }).catch(function (e) { alert("Gagal: " + e.message); });

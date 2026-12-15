@@ -17,7 +17,7 @@ Background, decisions and the full plan are in [docs/requirements.md](docs/requi
 - **Web upload page** at the same address: multiple files with per-file progress, existing names are never overwritten (saved as `name (2).ext`), and you can drag files or whole folders from your computer with their original dates.
 - **macOS junk filter:** `._*` (AppleDouble) and `.DS_Store` files from Finder are not written to the SSD (can be turned off).
 - **Original dates for photos and videos:** Finder and Image Capture don't send file dates over WebDAV, so AirDock sets them from the EXIF / QuickTime metadata inside the file (can be turned off).
-- **Tidy iPhone photos** (button on each folder of the web page): keeps the original full-frame photo, removes the `IMG_E*` duplicates and all `.AAE` sidecars. Live Photos are only touched if you tick the box. Shows a preview before anything is deleted.
+- **Tidy iPhone photos** (button on each folder of the web page): keeps the original full-frame photo, removes the `IMG_E*` duplicates and all `.AAE` sidecars. The `IMG_E*` video of a Live Photo is only removed if you tick the box. Shows a preview before anything is deleted.
 - **Background mode** (optional, off by default): plays silent audio so the server keeps running when you switch apps or lock the screen.
 - **"Send to SSD" shortcut** for iPhone, using `PUT …?rename=1` so existing names are kept. Guide: [docs/send-to-ssd-shortcut.md](docs/send-to-ssd-shortcut.md).
 - **Expiry info:** shows when the app stops working (whichever comes first: provisioning profile or signing certificate) and warns you 2 days ahead.

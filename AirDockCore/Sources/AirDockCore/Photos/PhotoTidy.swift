@@ -22,11 +22,11 @@ public struct TidyAction: Codable, Equatable, Sendable {
 ///
 /// Foto yang dipotret dengan format 16:9 (atau diedit) diimpor dua kali: versi asli 4:3 penuh
 /// `IMG_1905.*` dan versi terpotong/hasil edit `IMG_E1905.*`, plus catatan edit `.AAE`.
-/// Perapian menyimpan **versi asli** dan menghapus versi `E` (hanya kalau versi asli dengan jenis
-/// yang sama ada) serta semua `.AAE`. Live Photo (ada video) hanya ikut dirapikan kalau diminta.
+/// Perapian menyimpan **versi asli** dan menghapus versi `E` foto (hanya kalau versi asli dengan jenis
+/// yang sama ada) serta semua `.AAE`. Video `E` (bagian `.MOV` Live Photo) hanya ikut dihapus kalau diminta.
 public struct TidyPlan: Sendable {
     public var actions: [TidyAction] = []
-    /// Jumlah Live Photo yang dilewati karena `includeLive` mati.
+    /// Jumlah video `E` yang dibiarkan karena `includeLive` mati.
     public var skippedLive = 0
 }
 
@@ -62,7 +62,7 @@ public enum PhotoTidy {
     }
 
     /// Rencana perapian untuk daftar nama file dalam satu folder.
-    /// - Parameter includeLive: ikut merapikan Live Photo (kelompok yang punya file video).
+    /// - Parameter includeLive: ikut menghapus video `E` (bagian `.MOV` Live Photo / video yang diedit).
     public static func plan(names: [String], includeLive: Bool) -> TidyPlan {
         var groups: [String: [Entry]] = [:]
         for name in names {
@@ -73,19 +73,18 @@ public enum PhotoTidy {
         for number in groups.keys.sorted(by: { (Int($0) ?? 0, $0) < (Int($1) ?? 0, $1) }) {
             let files = groups[number]!.sorted { $0.name < $1.name }
             let media = files.filter { !$0.isAAE }
-            let isLive = media.contains { kind(ofExtension: $0.ext) == .video }
-                && media.contains { kind(ofExtension: $0.ext) == .image }
-            if isLive && !includeLive {
-                result.skippedLive += 1
-                continue
-            }
             let originalKinds = Set(media.filter { $0.marker.isEmpty }.map { kind(ofExtension: $0.ext) })
             for f in files {
                 if f.isAAE {
                     result.actions.append(TidyAction(op: .delete, name: f.name))
                 } else if f.marker == "E", originalKinds.contains(kind(ofExtension: f.ext)) {
                     // Versi asli dengan jenis yang sama ada: versi E boleh dibuang.
-                    result.actions.append(TidyAction(op: .delete, name: f.name))
+                    // Video hanya kalau diminta.
+                    if kind(ofExtension: f.ext) == .video && !includeLive {
+                        result.skippedLive += 1
+                    } else {
+                        result.actions.append(TidyAction(op: .delete, name: f.name))
+                    }
                 }
             }
         }

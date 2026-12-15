@@ -6,9 +6,13 @@ import UniformTypeIdentifiers
 final class PhotoTidyTests: XCTestCase {
     let livePhoto = ["IMG_1905.JPG", "IMG_1905.MOV", "IMG_1905.AAE", "IMG_O1905.AAE", "IMG_E1905.JPG", "IMG_E1905.MOV"]
 
-    func testLivePhotoSkippedByDefault() {
+    func testLivePhotoTidiesPhotoButKeepsVideosByDefault() {
         let plan = PhotoTidy.plan(names: livePhoto, includeLive: false)
-        XCTAssertEqual(plan.actions, [])
+        XCTAssertEqual(plan.actions, [
+            TidyAction(op: .delete, name: "IMG_1905.AAE"),
+            TidyAction(op: .delete, name: "IMG_E1905.JPG"),
+            TidyAction(op: .delete, name: "IMG_O1905.AAE"),
+        ])
         XCTAssertEqual(plan.skippedLive, 1)
     }
 
