@@ -22,12 +22,22 @@ public struct TidyAction: Codable, Equatable, Sendable {
 ///
 /// Foto yang dipotret dengan format 16:9 (atau diedit) diimpor dua kali: versi asli 4:3 penuh
 /// `IMG_1905.*` dan versi terpotong/hasil edit `IMG_E1905.*`, plus catatan edit `.AAE`.
-/// Perapian menyimpan **versi asli** dan menghapus versi `E` foto (hanya kalau versi asli dengan jenis
-/// yang sama ada) serta semua `.AAE`. Video `E` (bagian `.MOV` Live Photo) hanya ikut dihapus kalau diminta.
+/// - Foto biasa: simpan **versi asli** 4:3, hapus foto `E` (hanya kalau versi asli ada) dan semua `.AAE`.
+/// - Live Photo (ada foto `E` + video `E`): hanya pasangan `E` yang punya ID Live Photo yang sama, jadi
+///   hanya pasangan itu yang bisa jadi Live Photo lagi saat diimpor ke Photos. Pilihan `LivePreference`
+///   menentukan mana yang disimpan; pasangan selalu dihapus atau disimpan berdua.
 public struct TidyPlan: Sendable {
     public var actions: [TidyAction] = []
-    /// Jumlah video `E` yang dibiarkan karena `includeLive` mati.
-    public var skippedLive = 0
+    /// Jumlah Live Photo (pasangan foto `E` + video `E`) yang ditemukan.
+    public var livePhotos = 0
+}
+
+/// Versi yang disimpan untuk Live Photo yang dipotong/diedit.
+public enum LivePreference: String, Sendable {
+    /// Simpan pasangan `E` (bisa jadi Live Photo lagi), hapus versi asli.
+    case live
+    /// Simpan versi asli 4:3, hapus pasangan `E` (tidak bisa jadi Live Photo lagi).
+    case original
 }
 
 public enum PhotoTidy {
@@ -62,8 +72,7 @@ public enum PhotoTidy {
     }
 
     /// Rencana perapian untuk daftar nama file dalam satu folder.
-    /// - Parameter includeLive: ikut menghapus video `E` (bagian `.MOV` Live Photo / video yang diedit).
-    public static func plan(names: [String], includeLive: Bool) -> TidyPlan {
+    public static func plan(names: [String], live: LivePreference = .live) -> TidyPlan {
         var groups: [String: [Entry]] = [:]
         for name in names {
             guard let e = parse(name) else { continue }
@@ -73,20 +82,31 @@ public enum PhotoTidy {
         for number in groups.keys.sorted(by: { (Int($0) ?? 0, $0) < (Int($1) ?? 0, $1) }) {
             let files = groups[number]!.sorted { $0.name < $1.name }
             let media = files.filter { !$0.isAAE }
-            let originalKinds = Set(media.filter { $0.marker.isEmpty }.map { kind(ofExtension: $0.ext) })
+            func has(_ marker: String, _ k: Kind) -> Bool {
+                media.contains { $0.marker == marker && kind(ofExtension: $0.ext) == k }
+            }
+            let isLive = has("E", .image) && has("E", .video)
+            if isLive { result.livePhotos += 1 }
+            var delete: [String] = []
             for f in files {
+                let k = kind(ofExtension: f.ext)
                 if f.isAAE {
-                    result.actions.append(TidyAction(op: .delete, name: f.name))
-                } else if f.marker == "E", originalKinds.contains(kind(ofExtension: f.ext)) {
-                    // Versi asli dengan jenis yang sama ada: versi E boleh dibuang.
-                    // Video hanya kalau diminta.
-                    if kind(ofExtension: f.ext) == .video && !includeLive {
-                        result.skippedLive += 1
-                    } else {
-                        result.actions.append(TidyAction(op: .delete, name: f.name))
+                    delete.append(f.name)
+                } else if isLive {
+                    switch live {
+                    case .live:
+                        // Simpan pasangan E, buang foto & video versi asli.
+                        if f.marker.isEmpty && (k == .image || k == .video) { delete.append(f.name) }
+                    case .original:
+                        // Pasangan E dibuang berdua, tapi hanya kalau foto asli ada (kalau tidak, fotonya hilang).
+                        if f.marker == "E" && (k == .image || k == .video) && has("", .image) { delete.append(f.name) }
                     }
+                } else if f.marker == "E", k == .image, has("", .image) {
+                    // Foto biasa: versi asli ada, versi E boleh dibuang.
+                    delete.append(f.name)
                 }
             }
+            result.actions += delete.map { TidyAction(op: .delete, name: $0) }
         }
         return result
     }

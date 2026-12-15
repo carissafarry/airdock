@@ -545,7 +545,8 @@ public final class WebDAVHandler: HTTPHandler, @unchecked Sendable {
     // MARK: - POST (aksi halaman web)
 
     /// `POST /folder/?tidy=preview` → rencana perapian foto iPhone (JSON), `?tidy=apply` → jalankan.
-    /// `&live=1` ikut merapikan Live Photo.
+    /// `&prefer=original` menyimpan versi asli 4:3 Live Photo (bawaan: pasangan E yang bisa jadi Live lagi).
+    /// `&target=mov` hanya menghapus video Live Photo.
     private func post(_ req: HTTPRequest, body: HTTPBodyReader, path: DAVPath, root: URL) async throws -> HTTPResponse {
         _ = try await body.drain(limit: 1 << 20)
         // Form dari situs lain tidak bisa memasang header khusus, jadi aksi ini tidak bisa dipicu lintas situs.
@@ -556,14 +557,14 @@ public final class WebDAVHandler: HTTPHandler, @unchecked Sendable {
         let names = try fm.contentsOfDirectory(atPath: dir.path).filter { !isHidden($0) }
         // `target=mov`: hanya hapus video Live Photo (.MOV yang punya foto bernama sama).
         let onlyLiveVideos = req.queryValue("target") == "mov"
-        let includeLive = req.queryValue("live") == "1"
+        let preference: LivePreference = req.queryValue("prefer") == "original" ? .original : .live
         let plan = onlyLiveVideos
-            ? TidyPlan(actions: PhotoTidy.livePhotoVideos(names: names), skippedLive: 0)
-            : PhotoTidy.plan(names: names, includeLive: includeLive)
+            ? TidyPlan(actions: PhotoTidy.livePhotoVideos(names: names))
+            : PhotoTidy.plan(names: names, live: preference)
         let actions = plan.actions
 
         var obj: [String: Any] = [
-            "skippedLive": plan.skippedLive,
+            "livePhotos": plan.livePhotos,
             "actions": actions.map { a -> [String: Any] in
                 var d: [String: Any] = ["op": a.op.rawValue, "name": a.name]
                 if let to = a.to { d["to"] = to }

@@ -174,23 +174,26 @@ final class ServerIntegrationTests: XCTestCase {
         let (s1, preview, _) = try await send("POST", "/iphone/?tidy=preview", headers: ["X-AirDock": "1"])
         XCTAssertEqual(s1, 200)
         let p = try JSONSerialization.jsonObject(with: preview) as! [String: Any]
-        XCTAssertEqual((p["actions"] as! [Any]).count, 5)
-        XCTAssertEqual(p["skippedLive"] as? Int, 1)
+        XCTAssertEqual((p["actions"] as! [Any]).count, 6)
+        XCTAssertEqual(p["livePhotos"] as? Int, 1)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: file("iphone").path).count, 9, "preview tidak mengubah apa pun")
 
         (status, _, _) = try await send("POST", "/iphone/?tidy=apply", headers: ["X-AirDock": "1"])
         XCTAssertEqual(status, 200)
-        // Tanpa centang: foto E dan .AAE terhapus, kedua video dibiarkan.
+        // Bawaan: Live Photo disimpan sebagai pasangan E, foto biasa disimpan versi aslinya.
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: file("iphone").path).sorted(),
-                       ["IMG_1905.JPG", "IMG_1905.MOV", "IMG_2000.JPG", "IMG_E1905.MOV"])
+                       ["IMG_2000.JPG", "IMG_E1905.JPG", "IMG_E1905.MOV"])
+        XCTAssertEqual(try String(contentsOf: file("iphone/IMG_E1905.JPG"), encoding: .utf8), "IMG_E1905.JPG")
 
-        let (s2, applied, _) = try await send("POST", "/iphone/?tidy=apply&live=1", headers: ["X-AirDock": "1"])
+        // Pilih versi asli 4:3.
+        try await send("MKCOL", "/iphone2/")
+        for name in names { try await send("PUT", "/iphone2/\(name)", body: Data(name.utf8)) }
+        let (s2, applied, _) = try await send("POST", "/iphone2/?tidy=apply&prefer=original", headers: ["X-AirDock": "1"])
         XCTAssertEqual(s2, 200)
         let r = try JSONSerialization.jsonObject(with: applied) as! [String: Any]
-        XCTAssertEqual(r["deleted"] as? Int, 1)
-        let left = try FileManager.default.contentsOfDirectory(atPath: file("iphone").path).sorted()
-        XCTAssertEqual(left, ["IMG_1905.JPG", "IMG_1905.MOV", "IMG_2000.JPG"])
-        XCTAssertEqual(try String(contentsOf: file("iphone/IMG_1905.JPG"), encoding: .utf8), "IMG_1905.JPG")
+        XCTAssertEqual(r["deleted"] as? Int, 6)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: file("iphone2").path).sorted(),
+                       ["IMG_1905.JPG", "IMG_1905.MOV", "IMG_2000.JPG"])
     }
 
     func testDeleteLivePhotoVideos() async throws {
