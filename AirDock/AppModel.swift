@@ -42,6 +42,10 @@ final class AppModel {
     var filterJunk: Bool = UserDefaults.standard.object(forKey: "filterJunk") as? Bool ?? true {
         didSet { UserDefaults.standard.set(filterJunk, forKey: "filterJunk") }
     }
+    /// Tanggal file foto/video di SSD = tanggal diambil (dari metadata), bukan tanggal import.
+    var mediaDates: Bool = UserDefaults.standard.object(forKey: "mediaDates") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(mediaDates, forKey: "mediaDates") }
+    }
     /// Tetap jalan saat pindah aplikasi / layar terkunci, lewat audio senyap. Default mati.
     var backgroundMode: Bool = UserDefaults.standard.bool(forKey: "backgroundMode") {
         didSet {
@@ -259,7 +263,7 @@ final class AppModel {
         wantsRunning = true
         server?.stop()
         let handler = WebDAVHandler(rootProvider: root, credentials: credentials,
-                                    options: .init(filterJunk: filterJunk))
+                                    options: .init(filterJunk: filterJunk, mediaDates: mediaDates))
         handler.onEvent = { [weak self] event in
             Task { @MainActor in self?.append(event) }
         }

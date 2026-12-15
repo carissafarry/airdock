@@ -65,6 +65,10 @@ Pengguna sering tidak membawa Mac. Alur ini harus jalan tanpa Mac sama sekali:
 
 - **F9. Peringatan kedaluwarsa:** tampilkan sisa hari sebelum aplikasi kedaluwarsa (Apple ID gratis = 7 hari) dan peringatan jelas kalau tersisa 2 hari atau kurang.
 
+### Tambahan (2026-12-15)
+- **Rapikan foto iPhone:** tombol di halaman web per folder. Untuk foto/video yang pernah diedit (`IMG_E1905.*`), hasil edit disimpan dengan nama aslinya (`IMG_1905.*`), versi sebelum diedit (jenis yang sama: gambar/video) dan semua `.AAE` dihapus. Pratinjau dulu, jalan setelah disetujui. Live Photo tetap utuh (pasangan dikenali dari ID di dalam file, sudah dicek pada `IMG_1945`). Aksi `POST ?tidy=` butuh header `X-AirDock: 1` supaya tidak bisa dipicu situs lain.
+- **Tanggal file:** Finder / Image Capture tidak mengirim tanggal file lewat WebDAV. AirDock mengisi tanggal dibuat + diubah dari metadata foto/video (EXIF `DateTimeOriginal` + offset, QuickTime `creationdate`); upload dari halaman web mengirim `X-OC-Mtime`. Opsi di Pengaturan, default aktif.
+
 ### Fase berikutnya (bukan versi pertama)
 - **Inbox Google Drive, khusus kasus darurat.** Jalur utama tetap transfer langsung ke SSD (F3/F4). Google Drive hanya cadangan kalau pengguna jauh dari iPad atau AirDock sedang kedaluwarsa. iCloud pengguna tidak cukup; Google Drive punya ±400 GB dan sudah tersinkron di Finder Mac (Google Drive for desktop).
   - **Saat darurat:** pengguna menaruh file ke folder `AirDock Inbox` di Google Drive dari iPhone (aplikasi Google Drive / share sheet) atau dari Mac (Finder).

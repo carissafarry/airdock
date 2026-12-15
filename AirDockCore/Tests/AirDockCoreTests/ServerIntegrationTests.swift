@@ -147,6 +147,48 @@ final class ServerIntegrationTests: XCTestCase {
         XCTAssertEqual(names.count, 7)
     }
 
+    func modDate(_ rel: String) throws -> Date {
+        try FileManager.default.attributesOfItem(atPath: file(rel).path)[.modificationDate] as! Date
+    }
+
+    func testUploadedPhotoGetsCaptureDate() async throws {
+        let jpg = MediaDatesTests.jpeg(taken: "2024:07:17 08:30:00", offset: "+07:00")
+        let (status, _, _) = try await send("PUT", "/IMG_0001.JPG", body: jpg)
+        XCTAssertEqual(status, 201)
+        XCTAssertEqual(try modDate("IMG_0001.JPG"), ISO8601DateFormatter().date(from: "2024-07-17T01:30:00Z"))
+    }
+
+    func testMtimeHeaderForOtherFiles() async throws {
+        try await send("PUT", "/catatan.txt", body: Data("x".utf8), headers: ["X-OC-Mtime": "1600000000"])
+        XCTAssertEqual(try modDate("catatan.txt").timeIntervalSince1970, 1_600_000_000, accuracy: 1)
+    }
+
+    func testTidyPreviewAndApply() async throws {
+        try await send("MKCOL", "/iphone/")
+        for name in ["IMG_1905.JPG", "IMG_1905.MOV", "IMG_1905.AAE", "IMG_O1905.AAE", "IMG_E1905.JPG", "IMG_E1905.MOV", "IMG_2000.HEIC"] {
+            try await send("PUT", "/iphone/\(name)", body: Data(name.utf8))
+        }
+        var (status, _, _) = try await send("POST", "/iphone/?tidy=apply")
+        XCTAssertEqual(status, 403, "tanpa header X-AirDock harus ditolak")
+
+        let (s1, preview, _) = try await send("POST", "/iphone/?tidy=preview", headers: ["X-AirDock": "1"])
+        XCTAssertEqual(s1, 200)
+        let p = try JSONSerialization.jsonObject(with: preview) as! [String: Any]
+        XCTAssertEqual((p["actions"] as! [Any]).count, 6)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: file("iphone").path).count, 7, "preview tidak mengubah apa pun")
+
+        let (s2, applied, _) = try await send("POST", "/iphone/?tidy=apply", headers: ["X-AirDock": "1"])
+        XCTAssertEqual(s2, 200)
+        let r = try JSONSerialization.jsonObject(with: applied) as! [String: Any]
+        XCTAssertEqual(r["deleted"] as? Int, 4)
+        XCTAssertEqual(r["renamed"] as? Int, 2)
+        let names = try FileManager.default.contentsOfDirectory(atPath: file("iphone").path).sorted()
+        XCTAssertEqual(names, ["IMG_1905.JPG", "IMG_1905.MOV", "IMG_2000.HEIC"])
+        XCTAssertEqual(try String(contentsOf: file("iphone/IMG_1905.JPG"), encoding: .utf8), "IMG_E1905.JPG")
+        (status, _, _) = try await send("POST", "/iphone/?tidy=preview", headers: ["X-AirDock": "1"])
+        XCTAssertEqual(status, 200)
+    }
+
     func testMkcolPropfindMoveCopy() async throws {
         var (status, _, _) = try await send("MKCOL", "/Foto/")
         XCTAssertEqual(status, 201)

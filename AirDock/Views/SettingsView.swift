@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var portText = ""
     @State private var filterJunk = true
     @State private var backgroundMode = false
+    @State private var mediaDates = true
     @State private var error: String?
 
     var body: some View {
@@ -44,6 +45,12 @@ struct SettingsView: View {
                     Toggle("Mode background", isOn: $backgroundMode)
                 } footer: {
                     Text("Server tetap jalan saat pindah aplikasi atau layar terkunci, dengan memutar audio senyap (tidak mengganggu musik/video lain). Baterai lebih boros. iPadOS tetap bisa menutup AirDock kalau memori penuh; menutup paksa AirDock dari app switcher juga menghentikan server.")
+                }
+
+                Section {
+                    Toggle("Tanggal file = tanggal foto/video diambil", isOn: $mediaDates)
+                } footer: {
+                    Text("Finder dan Image Capture tidak mengirim tanggal file, jadi tanggalnya jadi hari ini. Kalau aktif, AirDock mengambil tanggal dari metadata foto/video (EXIF / QuickTime). Upload dari halaman web memakai tanggal file aslinya.")
                 }
 
                 Section {
@@ -82,6 +89,7 @@ struct SettingsView: View {
                 portText = String(model.port)
                 filterJunk = model.filterJunk
                 backgroundMode = model.backgroundMode
+                mediaDates = model.mediaDates
             }
         }
     }
@@ -109,9 +117,10 @@ struct SettingsView: View {
             }
         }
 
-        let settingsChanged = port != model.port || filterJunk != model.filterJunk
+        let settingsChanged = port != model.port || filterJunk != model.filterJunk || mediaDates != model.mediaDates
         model.port = port
         model.filterJunk = filterJunk
+        model.mediaDates = mediaDates
         model.backgroundMode = backgroundMode
         if !password.isEmpty {
             guard model.saveCredentials(username: user, password: password) else {
