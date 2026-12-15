@@ -73,7 +73,7 @@ Pengguna sering tidak membawa Mac. Alur ini harus jalan tanpa Mac sama sekali:
   - **Implementasi: Google Drive API** (dulu "Opsi B") dengan login OAuth di AirDock (OAuth client gratis di Google Cloud, scope seminimal mungkin). Unduh langsung ke SSD tanpa mampir di storage iPad. API hanya menampilkan upload yang sudah selesai. (Opsi lewat file provider di aplikasi Files tidak dipakai karena kurang andal.)
   - Batasan: butuh internet; upload dari iPhone lewat seluler memakai kuota.
   - Opsional: cek di background (BackgroundTasks, jadwal ditentukan iPadOS, tidak dijamin) untuk badge jumlah file tertunda di ikon aplikasi.
-- Shortcut iOS "Kirim ke SSD" di share sheet iPhone.
+- Shortcut iOS "Kirim ke SSD" di share sheet iPhone. **Server sudah mendukung** (`PUT …?rename=1`: tidak menimpa, simpan sebagai `nama (2).ext`); panduan membuat shortcut di [shortcut-kirim-ke-ssd.md](shortcut-kirim-ke-ssd.md). Belum dites di iPhone.
 - Bonjour / mDNS supaya iPad muncul otomatis di Finder.
 - Opsi HTTPS.
 

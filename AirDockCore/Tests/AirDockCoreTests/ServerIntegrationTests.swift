@@ -116,6 +116,37 @@ final class ServerIntegrationTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: file("a.jpg"), encoding: .utf8), "1")
     }
 
+    func testRenameQueryKeepsExistingFiles() async throws {
+        try await send("PUT", "/image.jpg", body: Data("1".utf8))
+        var (status, body, resp) = try await send("PUT", "/image.jpg?rename=1", body: Data("2".utf8))
+        XCTAssertEqual(status, 201)
+        XCTAssertEqual(resp.value(forHTTPHeaderField: "Location"), "/image%20%282%29.jpg")
+        XCTAssertTrue(String(decoding: body, as: UTF8.self).contains("image (2).jpg"))
+        (status, _, _) = try await send("PUT", "/image.jpg?rename=1", body: Data("3".utf8))
+        XCTAssertEqual(status, 201)
+        (status, _, _) = try await send("PUT", "/baru.txt?rename=1", body: Data("4".utf8))
+        XCTAssertEqual(status, 201)
+        XCTAssertEqual(try String(contentsOf: file("image.jpg"), encoding: .utf8), "1")
+        XCTAssertEqual(try String(contentsOf: file("image (2).jpg"), encoding: .utf8), "2")
+        XCTAssertEqual(try String(contentsOf: file("image (3).jpg"), encoding: .utf8), "3")
+        XCTAssertEqual(try String(contentsOf: file("baru.txt"), encoding: .utf8), "4")
+    }
+
+    func testConcurrentRenameUploadsNeverOverwrite() async throws {
+        try await send("PUT", "/sama.bin", body: Data("0".utf8))
+        try await withThrowingTaskGroup(of: Int.self) { group in
+            for i in 1...6 {
+                group.addTask {
+                    let (s, _, _) = try await self.send("PUT", "/sama.bin?rename=1", body: Data(repeating: UInt8(i), count: 200_000))
+                    return s
+                }
+            }
+            for try await s in group { XCTAssertEqual(s, 201) }
+        }
+        let names = try FileManager.default.contentsOfDirectory(atPath: rootDir.path)
+        XCTAssertEqual(names.count, 7)
+    }
+
     func testMkcolPropfindMoveCopy() async throws {
         var (status, _, _) = try await send("MKCOL", "/Foto/")
         XCTAssertEqual(status, 201)

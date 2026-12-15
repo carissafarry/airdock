@@ -423,17 +423,25 @@ public final class WebDAVHandler: HTTPHandler, @unchecked Sendable {
 
     // MARK: - PUT
 
-    private func put(_ req: HTTPRequest, body: HTTPBodyReader, path: DAVPath, root: URL) async throws -> HTTPResponse {
+    private func put(_ req: HTTPRequest, body: HTTPBodyReader, path requested: DAVPath, root: URL) async throws -> HTTPResponse {
+        var path = requested
         guard !path.isRoot else { return .text(405, "Tidak bisa menulis ke root\n") }
         if options.filterJunk && JunkFiles.isJunk(path.name) {
             // F7: terima lalu buang, supaya Finder tidak menganggap penyalinan gagal.
             _ = try await body.drain()
             return .status(201)
         }
-        let url = path.url(in: root)
+        var url = path.url(in: root)
         let parentURL = url.deletingLastPathComponent()
         guard exists(parentURL) == true else {
             return .text(409, "Folder induk tidak ada\n")
+        }
+        // `?rename=1` (Shortcut "Kirim ke SSD"): jangan timpa, simpan sebagai "nama (2).ext".
+        let autoRename = req.queryValue("rename") != nil
+        if autoRename, exists(url) != nil {
+            guard let free = freeName(for: path, root: root) else { return .text(409, "Terlalu banyak file bernama sama\n") }
+            path = free
+            url = path.url(in: root)
         }
         let existing = exists(url)
         if existing == true { return .text(405, "Sudah ada folder dengan nama ini\n") }
@@ -487,15 +495,46 @@ public final class WebDAVHandler: HTTPHandler, @unchecked Sendable {
             return .text(400, "Ukuran upload tidak cocok\n")
         }
 
-        // rename(2) mengganti file lama secara atomik.
-        if rename(tmp.path, url.path) != 0 {
+        if autoRename {
+            // Upload lain bisa saja mengambil nama yang sama selama transfer: pindahkan hanya kalau
+            // tujuan belum ada (RENAME_EXCL), kalau bentrok cari nama berikutnya.
+            while renamex_np(tmp.path, url.path, UInt32(RENAME_EXCL)) != 0 {
+                let err = errno
+                guard err == EEXIST, let free = freeName(for: path, root: root) else {
+                    try? fm.removeItem(at: tmp)
+                    throw NSError(domain: NSPOSIXErrorDomain, code: Int(err))
+                }
+                path = free
+                url = path.url(in: root)
+            }
+        } else if rename(tmp.path, url.path) != 0 {
+            // rename(2) mengganti file lama secara atomik.
             let err = errno
             try? fm.removeItem(at: tmp)
             throw NSError(domain: NSPOSIXErrorDomain, code: Int(err))
         }
         emit(ServerEvent(kind: .upload, path: displayPath(path), bytes: written,
                          duration: Date().timeIntervalSince(started), remote: req.remoteAddress, success: true))
+        if autoRename {
+            var h = HTTPHeaders()
+            h.set("Location", path.href(isCollection: false))
+            return .text(201, "Tersimpan: \(displayPath(path))\n", headers: h)
+        }
         return .status(existing == nil ? 201 : 204)
+    }
+
+    /// Nama bebas berikutnya: "foto.jpg" → "foto (2).jpg", "foto (3).jpg", …
+    func freeName(for path: DAVPath, root: URL) -> DAVPath? {
+        guard let parent = path.parent else { return nil }
+        let name = path.name as NSString
+        let ext = name.pathExtension
+        let base = ext.isEmpty ? path.name : name.deletingPathExtension
+        for n in 2...999 {
+            let candidate = ext.isEmpty ? "\(base) (\(n))" : "\(base) (\(n)).\(ext)"
+            let p = parent.appending(candidate)
+            if exists(p.url(in: root)) == nil { return p }
+        }
+        return nil
     }
 
     private func rootStillValid() -> Bool {
