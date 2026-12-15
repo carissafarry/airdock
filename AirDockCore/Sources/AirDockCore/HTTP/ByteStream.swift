@@ -123,6 +123,14 @@ public final class HTTPBodyReader: @unchecked Sendable {
     /// Body kosong (untuk tes atau request tanpa body).
     public static var empty: HTTPBodyReader { HTTPBodyReader(stream: nil, kind: .none) }
 
+    /// Body dari data di memori (untuk pembungkus handler, misalnya logging).
+    public static func buffered(_ data: Data) -> HTTPBodyReader {
+        let r = HTTPBodyReader(stream: nil, kind: data.isEmpty ? .none : .length(UInt64(data.count)))
+        r.preloaded = data.isEmpty ? nil : data
+        return r
+    }
+    private var preloaded: Data?
+
     /// Ukuran body kalau diketahui (Content-Length).
     public var declaredLength: UInt64? {
         if case .length(let n) = kind { return n }
@@ -141,6 +149,12 @@ public final class HTTPBodyReader: @unchecked Sendable {
     /// Potongan berikutnya, atau `nil` kalau body sudah habis.
     public func next() async throws -> Data? {
         if isComplete { return nil }
+        if let data = preloaded {
+            preloaded = nil
+            isComplete = true
+            bytesRead = UInt64(data.count)
+            return data
+        }
         guard let stream else { return nil }
         if !started {
             started = true
