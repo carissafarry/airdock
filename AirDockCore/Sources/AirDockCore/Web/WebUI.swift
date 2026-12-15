@@ -63,6 +63,18 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
     <button id="pick">Pilih file…</button>
     <button class="secondary" id="mkdir">Folder baru</button>
     <button class="secondary" id="refresh">Muat ulang</button>
+    <button class="secondary" id="tidy">Rapikan foto iPhone</button>
+  </div>
+  <div class="card" id="tidy-panel" hidden>
+    <div class="row" style="display:block">
+      <strong id="tidy-title">Rapikan foto iPhone</strong>
+      <div class="meta" style="text-align:left;margin-top:4px" id="tidy-desc"></div>
+      <div id="tidy-list" style="margin-top:8px;font-size:14px;max-height:320px;overflow:auto"></div>
+      <div class="actions" style="margin:12px 0 0">
+        <button id="tidy-apply">Jalankan</button>
+        <button class="secondary" id="tidy-cancel">Batal</button>
+      </div>
+    </div>
   </div>
   <div class="status" id="space"></div>
   <input type="file" id="files" multiple hidden>
@@ -203,6 +215,7 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
     var start = Date.now();
     xhr.open("PUT", url, true);
     xhr.setRequestHeader("If-None-Match", "*");
+    if (job.file.lastModified) xhr.setRequestHeader("X-OC-Mtime", String(Math.floor(job.file.lastModified / 1000)));
     xhr.upload.onprogress = function (e) {
       if (!e.lengthComputable) return;
       var pct = Math.floor(e.loaded / e.total * 100);
@@ -262,6 +275,42 @@ h2 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
   window.addEventListener("beforeunload", function (e) {
     if (active || queue.length) { e.preventDefault(); e.returnValue = ""; }
   });
+
+  // Rapikan foto iPhone: tampilkan rencana dulu, jalankan hanya setelah disetujui.
+  function tidyRequest(mode) {
+    return fetch(path + "?tidy=" + mode, { method: "POST", headers: { "X-AirDock": "1" }, credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status + " " + r.statusText); return r.json(); });
+  }
+  $("tidy").onclick = function () {
+    tidyRequest("preview").then(function (data) {
+      var list = $("tidy-list"); list.textContent = "";
+      var del = data.actions.filter(function (a) { return a.op === "delete"; });
+      var ren = data.actions.filter(function (a) { return a.op === "rename"; });
+      $("tidy-panel").hidden = false;
+      if (!data.actions.length) {
+        $("tidy-desc").textContent = "Folder ini sudah rapi: tidak ada file .AAE atau versi dobel (IMG_E…).";
+        $("tidy-apply").hidden = true;
+        return;
+      }
+      $("tidy-apply").hidden = false;
+      $("tidy-desc").textContent = "Hasil edit (IMG_E…) disimpan dan dinamai seperti aslinya; versi sebelum diedit dan file .AAE dihapus. " +
+        del.length + " file dihapus, " + ren.length + " diganti nama. Tidak bisa dibatalkan.";
+      del.forEach(function (a) { list.appendChild(el("div", "err", "Hapus: " + a.name)); });
+      ren.forEach(function (a) { list.appendChild(el("div", null, "Ganti nama: " + a.name + " → " + a.to)); });
+    }).catch(function (e) { alert("Gagal: " + e.message); });
+  };
+  $("tidy-cancel").onclick = function () { $("tidy-panel").hidden = true; };
+  $("tidy-apply").onclick = function () {
+    $("tidy-apply").disabled = true;
+    tidyRequest("apply").then(function (r) {
+      $("tidy-desc").textContent = "Selesai: " + r.deleted + " dihapus, " + r.renamed + " diganti nama" +
+        (r.errors.length ? ". Gagal: " + r.errors.join("; ") : ".");
+      $("tidy-list").textContent = "";
+      $("tidy-apply").hidden = true;
+      load();
+    }).catch(function (e) { alert("Gagal: " + e.message); })
+      .then(function () { $("tidy-apply").disabled = false; });
+  };
 
   renderCrumbs();
   load();

@@ -10,9 +10,12 @@ public final class WebDAVHandler: HTTPHandler, @unchecked Sendable {
     public struct Options: Sendable {
         /// Jangan simpan `._*`, `.DS_Store` dan sejenisnya ke disk (F7).
         public var filterJunk: Bool
+        /// Tanggal file foto/video = tanggal diambil (dari EXIF / QuickTime), bukan tanggal upload.
+        public var mediaDates: Bool
 
-        public init(filterJunk: Bool = true) {
+        public init(filterJunk: Bool = true, mediaDates: Bool = true) {
             self.filterJunk = filterJunk
+            self.mediaDates = mediaDates
         }
     }
 
@@ -89,6 +92,7 @@ public final class WebDAVHandler: HTTPHandler, @unchecked Sendable {
             case "COPY", "MOVE": return try copyOrMove(req, path: path, root: root)
             case "LOCK": return try await lock(req, body: body, path: path, root: root)
             case "UNLOCK": return unlock(req, path: path)
+            case "POST": return try await post(req, body: body, path: path, root: root)
             default:
                 var r = HTTPResponse.text(405, "Metode tidak didukung\n")
                 r.headers.set("Allow", Self.allowed)
@@ -99,7 +103,7 @@ public final class WebDAVHandler: HTTPHandler, @unchecked Sendable {
         }
     }
 
-    static let allowed = "OPTIONS, GET, HEAD, PUT, DELETE, MKCOL, COPY, MOVE, PROPFIND, PROPPATCH, LOCK, UNLOCK"
+    static let allowed = "OPTIONS, GET, HEAD, POST, PUT, DELETE, MKCOL, COPY, MOVE, PROPFIND, PROPPATCH, LOCK, UNLOCK"
 
     private func errorResponse(_ error: Error, req: HTTPRequest, path: DAVPath) -> HTTPResponse {
         let status = Self.status(for: error)
@@ -513,6 +517,7 @@ public final class WebDAVHandler: HTTPHandler, @unchecked Sendable {
             try? fm.removeItem(at: tmp)
             throw NSError(domain: NSPOSIXErrorDomain, code: Int(err))
         }
+        await applyDates(to: url, request: req)
         emit(ServerEvent(kind: .upload, path: displayPath(path), bytes: written,
                          duration: Date().timeIntervalSince(started), remote: req.remoteAddress, success: true))
         if autoRename {
@@ -521,6 +526,62 @@ public final class WebDAVHandler: HTTPHandler, @unchecked Sendable {
             return .text(201, "Tersimpan: \(displayPath(path))\n", headers: h)
         }
         return .status(existing == nil ? 201 : 204)
+    }
+
+    /// Tanggal file setelah upload: tanggal foto/video diambil kalau ada, kalau tidak pakai
+    /// `X-OC-Mtime` (detik Unix) yang dikirim halaman upload.
+    func applyDates(to url: URL, request: HTTPRequest) async {
+        if options.mediaDates, MediaDates.isMedia(url.lastPathComponent),
+           let date = await MediaDates.captureDate(of: url) {
+            MediaDates.setDates(date, on: url)
+            return
+        }
+        if let raw = request.headers["X-OC-Mtime"], let secs = TimeInterval(raw.trimmingCharacters(in: .whitespaces)),
+           secs > 0 {
+            try? fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: secs)], ofItemAtPath: url.path)
+        }
+    }
+
+    // MARK: - POST (aksi halaman web)
+
+    /// `POST /folder/?tidy=preview` → rencana perapian foto iPhone (JSON), `?tidy=apply` → jalankan.
+    private func post(_ req: HTTPRequest, body: HTTPBodyReader, path: DAVPath, root: URL) async throws -> HTTPResponse {
+        _ = try await body.drain(limit: 1 << 20)
+        // Form dari situs lain tidak bisa memasang header khusus, jadi aksi ini tidak bisa dipicu lintas situs.
+        guard req.headers["X-AirDock"] == "1" else { return .text(403, "Header X-AirDock diperlukan\n") }
+        guard let mode = req.queryValue("tidy") else { return .text(400, "Aksi tidak dikenal\n") }
+        let dir = path.url(in: root)
+        guard exists(dir) == true else { return .text(404, "Folder tidak ditemukan\n") }
+        let names = try fm.contentsOfDirectory(atPath: dir.path).filter { !isHidden($0) }
+        let actions = PhotoTidy.plan(names: names)
+
+        var obj: [String: Any] = [
+            "actions": actions.map { a -> [String: Any] in
+                var d: [String: Any] = ["op": a.op.rawValue, "name": a.name]
+                if let to = a.to { d["to"] = to }
+                return d
+            },
+        ]
+        switch mode {
+        case "preview":
+            break
+        case "apply":
+            let result = PhotoTidy.apply(actions, in: dir)
+            obj["deleted"] = result.deleted
+            obj["renamed"] = result.renamed
+            obj["errors"] = result.errors
+            emit(ServerEvent(kind: .info, path: displayPath(path),
+                             detail: "Rapikan foto: \(result.deleted) dihapus, \(result.renamed) diganti nama" +
+                                 (result.errors.isEmpty ? "" : ", \(result.errors.count) gagal"),
+                             remote: req.remoteAddress, success: result.errors.isEmpty))
+        default:
+            return .text(400, "Mode tidak dikenal\n")
+        }
+        let data = try JSONSerialization.data(withJSONObject: obj, options: [])
+        var h = HTTPHeaders()
+        h.set("Content-Type", "application/json; charset=utf-8")
+        h.set("Cache-Control", "no-store")
+        return HTTPResponse(status: 200, headers: h, body: .data(data))
     }
 
     /// Nama bebas berikutnya: "foto.jpg" → "foto (2).jpg", "foto (3).jpg", …
